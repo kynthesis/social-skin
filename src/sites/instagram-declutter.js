@@ -125,6 +125,127 @@
     if (!location.pathname.startsWith("/direct/")) return;
     const col = findDmColumn();
     if (col) placeDmButton(col);
+    scanNames(col);
+  }
+
+  /* ---------- Direct (DM): anonymizer ---------- */
+
+  // Replaces names (and drops avatars) on DM pages. Aliases are drawn with
+  // CSS from data-ss-alias, so Instagram's own text nodes stay untouched.
+  const NAME_MODES = [
+    ["show", "Real names"],
+    ["anon", "Anonymous (me, user1\u2026)"],
+    ["alias", "Code aliases (self, peer1\u2026)"],
+    ["hide", "Hidden"],
+  ];
+  const NAMES_STYLE_ID = "socialskin-names-style";
+
+  function nameMode() {
+    const v = SS.declutterState().codeNames;
+    return NAME_MODES.some(([m]) => m === v) ? v : "show";
+  }
+
+  // One numbering per chat, so user1 in one chat isn't user1 in the next.
+  const threadAliases = new Map(); // name -> number
+  const listAliases = new Map();
+  let aliasThread = "";
+  function aliasOf(name, mine, mode, map) {
+    if (mode === "show") return name;
+    if (mode === "hide") return "";
+    if (mine) return mode === "anon" ? "me" : "self";
+    if (!map.has(name)) map.set(name, map.size + 1);
+    return (mode === "anon" ? "user" : "peer") + map.get(name);
+  }
+  function chatAlias(name, mine, mode) {
+    if (location.pathname !== aliasThread) {
+      aliasThread = location.pathname;
+      threadAliases.clear();
+    }
+    return aliasOf(name, mine, mode, threadAliases);
+  }
+
+  const NAMES_CSS = `
+[data-ss-anonhide] { display: none !important; }
+[data-ss-alias-line] > * { display: none !important; }
+[data-ss-alias-line]::before { content: attr(data-ss-alias-line); font-size: 14px; }
+[data-ss-anonhdr] > * { display: none !important; }
+[data-ss-anonhdr]::after { content: attr(data-ss-alias); font-size: 15px; font-weight: 600; }
+[data-pagelet="IGDMessagesList"] a[aria-label^="Open the profile page"] { display: none !important; }
+`;
+
+  function scanNames(col) {
+    const mode = nameMode();
+    let style = document.getElementById(NAMES_STYLE_ID);
+    if (mode === "show") {
+      if (style) style.remove();
+      for (const a of ["data-ss-anonhide", "data-ss-alias-line", "data-ss-anonhdr"]) {
+        for (const el of document.querySelectorAll(`[${a}]`)) el.removeAttribute(a);
+      }
+      return;
+    }
+    if (!style) {
+      style = document.createElement("style");
+      style.id = NAMES_STYLE_ID;
+      style.textContent = NAMES_CSS;
+    }
+    if (!style.isConnected) (document.head || document.documentElement).appendChild(style);
+
+    // Chat header: the peer's profile link. Its username matches the
+    // "React to message from <username>" labels, so it gets the same alias.
+    const header = document.querySelector('[data-pagelet^="IGDInboxHeader"]');
+    const link = header && header.querySelector('a[href^="/"]');
+    if (link) {
+      const user = (link.getAttribute("href") || "").split("/")[1] || "";
+      const alias = mode === "hide" ? "chat" : chatAlias(user, false, mode);
+      link.setAttribute("data-ss-anonhdr", "");
+      if (link.getAttribute("data-ss-alias") !== alias) link.setAttribute("data-ss-alias", alias);
+    }
+
+    if (!col) return;
+    // Chat list rows: avatar box, then a text column whose first line is the name.
+    for (const img of col.querySelectorAll('[role="button"] img')) {
+      const row = img.closest('[role="button"]');
+      let box = img;
+      while (box.parentElement && box.parentElement !== row && !box.parentElement.textContent.trim()) box = box.parentElement;
+      if (!box.parentElement || box.parentElement === row) continue;
+      const textCol = box.nextElementSibling;
+      if (!textCol || !textCol.textContent.trim()) continue;
+      let nameLine = null;
+      for (const el of textCol.querySelectorAll("div")) {
+        if (el.childElementCount !== 2) continue;
+        const [a, b] = el.children;
+        if (b.getBoundingClientRect().top >= a.getBoundingClientRect().bottom - 1) {
+          nameLine = a;
+          break;
+        }
+      }
+      if (!nameLine) continue;
+      box.setAttribute("data-ss-anonhide", "");
+      const name = nameLine.textContent.trim();
+      if (mode === "hide") {
+        nameLine.setAttribute("data-ss-anonhide", "");
+        nameLine.removeAttribute("data-ss-alias-line");
+      } else {
+        nameLine.removeAttribute("data-ss-anonhide");
+        // The list reuses rows while scrolling, so re-alias when the name changes.
+        const alias = aliasOf(name, false, mode, listAliases);
+        if (nameLine.getAttribute("data-ss-alias-line") !== alias) nameLine.setAttribute("data-ss-alias-line", alias);
+      }
+    }
+    // Notes tray above the list: avatars with names.
+    for (const ul of col.querySelectorAll("ul")) {
+      if (!ul.querySelector("img") || ul.closest('[role="button"]')) continue;
+      let tray = ul;
+      while (
+        tray.parentElement &&
+        tray.parentElement !== col &&
+        tray.parentElement.getBoundingClientRect().height < 200 &&
+        !tray.parentElement.querySelector("h1, input")
+      ) {
+        tray = tray.parentElement;
+      }
+      tray.setAttribute("data-ss-anonhide", "");
+    }
   }
 
   const ICON_SHOW =
@@ -190,17 +311,12 @@
     c: { label: "C", ext: ".c", kw: "char *", op: " = ", term: ";", cmt: "// ", media: ["/* ", " */"] },
     json: { label: "JSON", ext: ".json", kw: "", op: ": ", term: ",", cmt: "// ", media: ["null /* ", " */"], quoteKeys: true },
   };
-  const NAME_MODES = [
-    ["show", "Show"],
-    ["anon", "Anonymous"],
-    ["hide", "Hide"],
-  ];
   const VARS_ID = "socialskin-editor-vars";
 
   function editorPrefs() {
     const st = SS.declutterState();
     const lang = LANGS[st.codeLang] ? st.codeLang : "js";
-    const names = NAME_MODES.some(([v]) => v === st.codeNames) ? st.codeNames : "show";
+    const names = nameMode();
     return { lang, names, key: lang + "/" + names };
   }
 
@@ -212,7 +328,6 @@
   --ss-kw: ${css(hide ? "" : L.kw)}; --ss-op: ${css(hide ? "" : L.op)}; --ss-term: ${css(L.term)};
   --ss-cmt: ${css(L.cmt)}; --ss-ext: ${css(L.ext)};
   --ss-media-pre: ${css(L.media[0])}; --ss-media-post: ${css(L.media[1])};
-  --ss-tabname: ${css(p.names === "show" ? "" : "chat")};
 }`;
   }
 
@@ -237,7 +352,6 @@
   const revealedSigs = new Set();
   const watched = new WeakSet();
   const sideOf = new Map(); // sender -> true when it is you
-  const anonNames = new WeakMap(); // list -> Map(sender -> user1, user2...)
 
   function scanEditor() {
     const list = document.querySelector('[data-pagelet="IGDMessagesList"]');
@@ -279,8 +393,6 @@
       watched.add(list);
       new MutationObserver(queueEditor).observe(list, { childList: true, subtree: true });
     }
-    let anon = anonNames.get(list);
-    if (!anon) anonNames.set(list, (anon = new Map()));
 
     for (const row of list.querySelectorAll('[role="group"][tabindex="-1"]')) {
       const art = row.querySelector('[role="article"][aria-roledescription="message"]');
@@ -318,15 +430,7 @@
         mine = name && sideOf.has(name) ? sideOf.get(name) : art.getAttribute("data-ss-side") === "out";
       }
       const sender = name || (mine ? "you" : "them");
-      let shown = sender;
-      if (prefs.names === "hide") shown = "";
-      else if (prefs.names === "anon") {
-        if (mine) shown = "me";
-        else {
-          if (!anon.has(sender)) anon.set(sender, "user" + (anon.size + 1));
-          shown = anon.get(sender);
-        }
-      }
+      const shown = chatAlias(sender, mine, prefs.names);
       art.setAttribute("data-ss-sender", sender);
       art.setAttribute("data-ss-ident", identifier(shown, prefs.lang));
       art.setAttribute("data-ss-side", mine ? "out" : "in");
@@ -503,8 +607,7 @@ ${HEADER} > div, ${HEADER} > div > div { background: transparent !important; }
 [data-ss-tab] h2, [data-ss-tab] h2 * { font-size: 13.5px !important; font-weight: 500 !important; }
 [data-ss-tab] h2 { display: flex !important; align-items: baseline; }
 [data-ss-tab] h2::after { content: var(--ss-ext, ""); color: var(--ss-comment, inherit); }
-[data-ss-tab]:not([data-ss-names="show"]) > * { display: none !important; }
-[data-ss-tab]:not([data-ss-names="show"])::after { content: var(--ss-tabname, "chat") var(--ss-ext, ""); font-size: 13.5px; }
+[data-ss-tab][data-ss-anonhdr]::after { content: attr(data-ss-alias) var(--ss-ext, ""); font-size: 13.5px; font-weight: 500; }
 
 ${COMPOSER} { border-top: 1px solid rgb(var(--ig-separator)) !important; }
 ${COMPOSER} div { border-radius: 3px !important; }
@@ -534,7 +637,7 @@ div[role="textbox"][contenteditable="true"] { font-family: ${SS.CODE_FONT} !impo
         group: "Direct messages",
         choices: Object.entries(LANGS).map(([v, l]) => [v, l.label]),
       },
-      { key: "codeNames", label: "Names in chats", default: "show", group: "Direct messages", choices: NAME_MODES },
+      { key: "codeNames", label: "Names (anonymizer)", default: "show", group: "Direct messages", choices: NAME_MODES },
     ],
     scan() {
       scan();

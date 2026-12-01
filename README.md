@@ -25,7 +25,9 @@ Free, open-source Chrome extension.
 - Code editor look for Instagram chats (floating panel, "Direct messages"): every message becomes a
   line of code with a line number, colored with the theme's syntax colors. Pick the language:
   JavaScript (`const khoa_levi = "hi";`), TypeScript, Python (`khoa_levi = "hi"`), Go, Rust, C or
-  JSON. Names in chats can be shown, made anonymous (`me`, `user1`, `user2`...) or hidden. The chat
+  JSON. A names setting works as an anonymizer on DM pages, with or without the code look: real names,
+  anonymous (`me`, `user1`, `user2`...), code aliases (`self`, `peer1`...) or hidden. It covers the
+  chat lines, the chat header and the chat list, and hides avatars and the notes tray. The chat
   header becomes an editor tab with the file extension, the message box gets a `❯` prompt,
   timestamps become comments in the language's style, and images, videos, audio and other
   attachments stay hidden as `/* image: click to view */` until you click them, even after

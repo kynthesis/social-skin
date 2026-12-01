@@ -1,5 +1,7 @@
 # 🎨 SocialSkin
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/kynthesis)
+
 Themes for social media: dark mode, code-editor palettes (Dracula, Monokai, One Dark, Dark+…) and more.
 Free, open-source Chrome extension.
 
@@ -61,8 +63,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to add a theme or a site.
 
 ## Support
 
-SocialSkin is free and MIT licensed. If you like it, you can support development on Ko-fi or GitHub Sponsors.
+SocialSkin is free and MIT licensed. If you like it, you can support development on
+[GitHub Sponsors](https://github.com/sponsors/kynthesis). There's also a Sponsor button in the toolbar popup
+and the floating SocialSkin panel.
+
 Supporters get their name in this README and a vote on the next themes and sites.
+
+### Supporters
+
+Be the first! ❤️
 
 ## Disclaimer
 

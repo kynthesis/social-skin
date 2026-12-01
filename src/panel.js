@@ -123,7 +123,10 @@ input:checked + .sw::after { transform: translateX(14px); background: var(--acce
 .h2row { display: flex; align-items: baseline; justify-content: space-between; }
 .link { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; font-size: 12px; }
 .link:hover { color: var(--text); }
-footer { display: flex; justify-content: flex-end; padding: 8px 12px 10px; border-top: 1px solid var(--border); }
+footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px 10px; border-top: 1px solid var(--border); }
+footer :only-child { margin-left: auto; }
+.sponsor { text-decoration: none; color: #db61a2; font-weight: 600; }
+.sponsor:hover { color: #db61a2; text-decoration: underline; }
 `;
 
   function el(tag, attrs, children) {
@@ -232,7 +235,16 @@ footer { display: flex; justify-content: flex-end; padding: 8px 12px 10px; borde
     // Footer.
     const hideBtn = el("button", { type: "button", class: "link", text: "Hide this button", title: "Bring it back from the SocialSkin toolbar popup" });
     hideBtn.addEventListener("click", () => save({ floatingButton: false }));
-    panel.appendChild(el("footer", {}, [hideBtn]));
+    const footer = el("footer", {}, [hideBtn]);
+    const donate = SS.config && SS.config.DONATE_URL;
+    if (donate && !donate.includes("YOUR_NAME")) {
+      // A plain link: no embedded frames or remote content in the page.
+      footer.insertBefore(
+        el("a", { class: "link sponsor", href: donate, target: "_blank", rel: "noopener noreferrer", text: "\u2665 Sponsor" }),
+        hideBtn
+      );
+    }
+    panel.appendChild(footer);
 
     const fab = el("button", { type: "button", class: "fab", "aria-label": "SocialSkin settings", "aria-expanded": "false", title: "SocialSkin (drag to move)", html: LOGO });
     shadow.append(panel, fab);

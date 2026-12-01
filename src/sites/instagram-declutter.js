@@ -931,6 +931,96 @@ int with_retry(task_fn task, unsigned base_ms) {
     if (stealthOn() || savedTitle !== null) applyStealthChrome();
   }, 1000);
 
+
+  // Editor-style icons drawn over Instagram's own (CSS masks, so they keep
+  // the page's text color and the buttons keep working). Keys are the
+  // aria-labels Instagram puts on its <svg> icons; "^" marks a prefix match.
+  const ICON_PATHS = {
+    files: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>',
+    extensions: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>',
+    run: '<path d="M7 4.5v15l12-7.5z"/>',
+    branch: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 5-12 3-12 8"/>',
+    terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+    newFile: '<path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13 3v6h6M12 12v6M9 15h6"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+    eyeOff: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 4l16 16"/>',
+    split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
+    preview: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 16h5"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+    braces: '<path d="M9 4C7 4 6 5 6 7v2c0 1.5-1 3-2 3 1 0 2 1.5 2 3v2c0 2 1 3 3 3M15 4c2 0 3 1 3 3v2c0 1.5 1 3 2 3-1 0-2 1.5-2 3v2c0 2-1 3-3 3"/>',
+    record: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="#000"/>',
+    clip: '<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7-7L13 4.5a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.7 1.7 0 0 1-2.4-2.4l7-7"/>',
+    symbol: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
+    comment: '<path d="M4 5h16v11H9l-5 4z"/>',
+    reply: '<path d="M10 7 4 12l6 5M4 12h10a6 6 0 0 1 6 6v1"/>',
+    more: '<circle cx="5" cy="12" r="1.4" fill="#000"/><circle cx="12" cy="12" r="1.4" fill="#000"/><circle cx="19" cy="12" r="1.4" fill="#000"/>',
+    star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"/>',
+    starFilled: '<path fill="#000" d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"/>',
+    upload: '<path d="M12 15V3M7 8l5-5 5 5M5 13v6h14v-6"/>',
+    bookmark: '<path d="M7 3h10v18l-5-4-5 4z"/>',
+    bookmarkFilled: '<path fill="#000" d="M7 3h10v18l-5-4-5 4z"/>',
+    sync: '<path d="M4 9h14l-3-3M20 15H6l3 3"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    account: '<circle cx="12" cy="9" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>',
+  };
+  const ICON_FOR = {
+    Home: "files",
+    Search: "search",
+    Explore: "extensions",
+    Reels: "run",
+    Messages: "branch",
+    Messenger: "branch",
+    Direct: "branch",
+    Notifications: "terminal",
+    "New post": "newFile",
+    Create: "newFile",
+    Settings: "gear",
+    More: "gear",
+    "New message": "edit",
+    Muted: "eyeOff",
+    "Audio call": "split",
+    "Video call": "preview",
+    "Conversation information": "info",
+    "Choose an emoji": "braces",
+    Emoji: "braces",
+    "Voice Clip": "record",
+    "Add Photo or Video": "clip",
+    "Choose a GIF or sticker": "symbol",
+    Like: "star",
+    Unlike: "starFilled",
+    Comment: "comment",
+    Share: "upload",
+    "Share Post": "upload",
+    Repost: "sync",
+    Verified: "check",
+    Save: "bookmark",
+    Remove: "bookmarkFilled",
+    "More options": "more",
+    Close: "",
+    "^React to message from": "comment",
+    "^Reply to message from": "reply",
+    "^See more options for message": "more",
+  };
+  function iconUrl(paths, color) {
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" ` +
+      `stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+  let ICONS_CSS = "";
+  for (const [label, key] of Object.entries(ICON_FOR)) {
+    if (!key) continue;
+    const sel = label.startsWith("^") ? `svg[aria-label^="${label.slice(1)}"]` : `svg[aria-label="${label}"]`;
+    const url = iconUrl(ICON_PATHS[key], "#000");
+    ICONS_CSS += `${sel} > * { display: none !important; }
+${sel} { background-color: currentColor !important; -webkit-mask: ${url} center / 100% 100% no-repeat; mask: ${url} center / 100% 100% no-repeat; }
+`;
+  }
+  // Profile pictures become a plain account glyph.
+  ICONS_CSS += `img[alt*="profile picture" i] { content: ${iconUrl(ICON_PATHS.account, "#8a8f98")}; background: rgba(138, 143, 152, .15); }
+`;
   const STEALTH_CSS = `
 svg[aria-label="Instagram"] { display: none !important; }
 #socialskin-statusbar { display: none !important; }
@@ -942,7 +1032,6 @@ body { padding-bottom: 22px !important; }
   font: 12px/22px ${SS.CODE_FONT}; pointer-events: none; user-select: none; white-space: pre;
 }
 #${BAR_ID} .r { margin-left: auto; }
-[data-ss-editor] [data-ss-line]:not(:hover) [role="article"] [role="presentation"] { filter: blur(3.5px); }
 #${PANIC_ID} {
   position: fixed; inset: 0 0 22px 0; z-index: 2147483645; display: flex; flex-direction: column;
   background: var(--ss-editor-bg, #1e1e1e); color: var(--ss-editor-text, #d4d4d4);
@@ -955,6 +1044,9 @@ body { padding-bottom: 22px !important; }
 #${PANIC_ID} pre { margin: 0; font: inherit; tab-size: 4; }
 #${PANIC_ID} .nums { width: 56px; padding-right: 22px; text-align: right; color: var(--ss-comment, #858585); opacity: .75; user-select: none; }
 #${PANIC_ID} .code { flex: 1; }
+${ICONS_CSS}`;
+  const BLUR_CSS = `
+body:has(> #${BAR_ID}) [data-ss-editor] [data-ss-line]:not(:hover) [role="article"] [role="presentation"] { filter: blur(3.5px); }
 `;
 
   SS.registerDeclutter({
@@ -988,6 +1080,7 @@ body { padding-bottom: 22px !important; }
           metaLinks: true,
         }),
       },
+      { key: "stealthBlur", label: "Blur messages until hover", default: true, group: "Stealth", css: BLUR_CSS },
       { key: "dmCompact", label: "Hide the chat list", default: false, group: "Direct messages", css: DM_LIST_CSS },
       { key: "codeEditor", label: "Code editor look for chats", default: false, group: "Direct messages", css: EDITOR_CSS },
       {

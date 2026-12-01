@@ -47,6 +47,10 @@
     if (style.textContent !== css) style.textContent = css;
   }
 
+  // Used by site rules that add their own on-page controls (e.g. the DM header button).
+  SS.declutterState = () => settings.declutter;
+  SS.setDeclutter = (key, value) => save({ declutter: Object.assign({}, settings.declutter, { [key]: value }) });
+
   let scanQueued = false;
   function queueScan() {
     if (scanQueued) return;
@@ -337,6 +341,7 @@ footer { display: flex; justify-content: flex-end; padding: 8px 12px 10px; borde
     settings = normalize(Object.assign({}, settings, patch));
     applyHide();
     render();
+    queueScan();
     for (const [k, v] of Object.entries(patch)) {
       const list = pending.get(k) || [];
       list.push(JSON.stringify(v));
@@ -373,5 +378,6 @@ footer { display: flex; justify-content: flex-end; padding: 8px 12px 10px; borde
     settings = normalize(Object.assign({}, settings, patch));
     applyHide();
     render();
+    queueScan();
   });
 })();

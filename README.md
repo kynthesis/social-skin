@@ -16,7 +16,9 @@ Free, open-source Chrome extension.
   code font, status bar) without going to the toolbar
 - Hide distractions on Instagram, from the floating button: ads and sponsored posts, suggested accounts
   and posts, the Stories bar, Reels, like and comment counts, the floating Messages bubble and the
-  "Also from Meta" menu. Ads and suggestions are hidden by default. Ad and suggestion detection reads
+  "Also from Meta" menu. Ads and suggestions are hidden by default.
+- Compact DM list on Instagram: a button next to "Messages" in the inbox hides avatars, message
+  previews and the notes tray, leaving names only. Also available in the floating panel. Ad and suggestion detection reads
   Instagram's English labels.
 - Open tabs update live when you change a setting
 

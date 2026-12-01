@@ -19,7 +19,8 @@
   const HIDE_STYLE_ID = "socialskin-hide-style";
 
   const declutterDefaults = {};
-  if (declutter) for (const item of declutter.items) declutterDefaults[item.key] = !!item.default;
+  // Switches store true/false; items with "choices" store the chosen value.
+  if (declutter) for (const item of declutter.items) declutterDefaults[item.key] = item.choices ? item.default : !!item.default;
 
   // Storage defaults. (No null values: storage.get ignores them.)
   const STORAGE_DEFAULTS = Object.assign({}, SS.DEFAULTS, { declutter: declutterDefaults, panelPos: {} });
@@ -40,7 +41,7 @@
       style.id = HIDE_STYLE_ID;
     }
     if (!style.isConnected) (document.head || document.documentElement).appendChild(style);
-    const on = declutter.items.filter((i) => settings.declutter[i.key]);
+    const on = declutter.items.filter((i) => !i.choices && settings.declutter[i.key]);
     const hides = on.filter((i) => !i.css);
     let css = hides.length
       ? hides.map((i) => `[data-ss-hide~="${i.key}"]`).join(",\n") + " { display: none !important; }\n"
@@ -120,6 +121,10 @@ label.row:hover { background: var(--hover); }
 .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--text); transition: transform .15s; }
 input:checked + .sw { background: var(--accent); }
 input:checked + .sw::after { transform: translateX(14px); background: var(--accentText); }
+select {
+  flex: none; max-width: 140px; padding: 3px 6px; font: inherit; font-size: 12px; cursor: pointer;
+  color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 6px;
+}
 .h2row { display: flex; align-items: baseline; justify-content: space-between; }
 .link { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; font-size: 12px; }
 .link:hover { color: var(--text); }
@@ -149,6 +154,13 @@ footer :only-child { margin-left: auto; }
       el("span", { text: label }),
       el("span", { class: "switch" }, [input, el("span", { class: "sw" })]),
     ]);
+  }
+
+  function selectRow(label, choices, value, onChange, dataKey) {
+    const select = el("select", { "data-key": dataKey }, choices.map(([v, text]) => el("option", { value: v, text })));
+    select.value = value;
+    select.addEventListener("change", () => onChange(select.value));
+    return el("label", { class: "row" }, [el("span", { text: label }), select]);
   }
 
   function build() {
@@ -215,10 +227,11 @@ footer :only-child { margin-left: auto; }
         for (const i of main) next[i.key] = !allOn;
         save({ declutter: next });
       });
+      const setItem = (key, v) => save({ declutter: Object.assign({}, settings.declutter, { [key]: v }) });
       const row = (item) =>
-        switchRow(item.label, !!settings.declutter[item.key], (v) => {
-          save({ declutter: Object.assign({}, settings.declutter, { [item.key]: v }) });
-        }, "hide:" + item.key);
+        item.choices
+          ? selectRow(item.label, item.choices, settings.declutter[item.key], (v) => setItem(item.key, v), "hide:" + item.key)
+          : switchRow(item.label, !!settings.declutter[item.key], (v) => setItem(item.key, v), "hide:" + item.key);
       const main = declutter.items.filter((i) => !i.group);
       panel.appendChild(
         el("section", {}, [el("div", { class: "h2row" }, [el("h2", { text: declutter.title }), all])].concat(main.map(row)))
@@ -330,6 +343,10 @@ footer :only-child { margin-left: auto; }
 
     const shadow = host.shadowRoot;
     shadow.querySelector(".panel").classList.toggle("off", !settings.enabled);
+    for (const select of shadow.querySelectorAll("select[data-key]")) {
+      const v = settings.declutter[select.dataset.key.slice(5)];
+      if (select.value !== v) select.value = v;
+    }
     for (const input of shadow.querySelectorAll("input[data-key]")) {
       const key = input.dataset.key;
       input.checked = key.startsWith("hide:") ? !!settings.declutter[key.slice(5)] : !!settings[key];

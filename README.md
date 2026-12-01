@@ -23,11 +23,13 @@ Free, open-source Chrome extension.
   conversation list (names, avatars, previews and notes) into a thin strip, so the open chat gets
   the full width. Click it again to bring the list back. Also available in the floating panel.
 - Code editor look for Instagram chats (floating panel, "Direct messages"): every message becomes a
-  line of code with a line number, like `name: "message",`, colored with the theme's syntax colors.
-  The chat header turns into an editor tab, the message box gets a `❯` prompt, timestamps and
-  "Edited" notes become `// comments`, and images, videos, audio and other attachments show as
-  `/* image: click to view */` until you click them. Ad and suggestion detection reads Instagram's
-  English labels.
+  line of code with a line number, colored with the theme's syntax colors. Pick the language:
+  JavaScript (`const khoa_levi = "hi";`), TypeScript, Python (`khoa_levi = "hi"`), Go, Rust, C or
+  JSON. Names in chats can be shown, made anonymous (`me`, `user1`, `user2`...) or hidden. The chat
+  header becomes an editor tab with the file extension, the message box gets a `❯` prompt,
+  timestamps become comments in the language's style, and images, videos, audio and other
+  attachments stay hidden as `/* image: click to view */` until you click them, even after
+  scrolling. Ad, suggestion and sender detection reads Instagram's English labels.
 - Open tabs update live when you change a setting
 
 ## Privacy

@@ -175,49 +175,162 @@
   /* ---------- Direct thread: code editor look ---------- */
 
   // Messages are [role=article][aria-roledescription=message] inside the
-  // IGDMessagesList pagelet. Rows get a line number; bubbles become plain
-  // lines prefixed with the sender; media turns into a click-to-view line.
+  // IGDMessagesList pagelet. Each one becomes a line of code in the chosen
+  // language, built from pseudo-elements around Instagram's own nodes:
+  //   [kwhost]::before  article::before  child::before  "text"  article::after
+  //   const             khoa_levi         " = "          "hi"    ";"
+  // Language-wide tokens are CSS variables (see langVars); the identifier is
+  // per message (data-ss-ident).
+  const LANGS = {
+    js: { label: "JavaScript", ext: ".js", kw: "const ", op: " = ", term: ";", cmt: "// ", media: ["/* ", " */"] },
+    ts: { label: "TypeScript", ext: ".ts", kw: "const ", op: ": string = ", term: ";", cmt: "// ", media: ["/* ", " */"] },
+    py: { label: "Python", ext: ".py", kw: "", op: " = ", term: "", cmt: "# ", media: ["None  # ", ""] },
+    go: { label: "Go", ext: ".go", kw: "", op: " := ", term: "", cmt: "// ", media: ["/* ", " */"] },
+    rs: { label: "Rust", ext: ".rs", kw: "let ", op: " = ", term: ";", cmt: "// ", media: ["/* ", " */"] },
+    c: { label: "C", ext: ".c", kw: "char *", op: " = ", term: ";", cmt: "// ", media: ["/* ", " */"] },
+    json: { label: "JSON", ext: ".json", kw: "", op: ": ", term: ",", cmt: "// ", media: ["null /* ", " */"], quoteKeys: true },
+  };
+  const NAME_MODES = [
+    ["show", "Show"],
+    ["anon", "Anonymous"],
+    ["hide", "Hide"],
+  ];
+  const VARS_ID = "socialskin-editor-vars";
+
+  function editorPrefs() {
+    const st = SS.declutterState();
+    const lang = LANGS[st.codeLang] ? st.codeLang : "js";
+    const names = NAME_MODES.some(([v]) => v === st.codeNames) ? st.codeNames : "show";
+    return { lang, names, key: lang + "/" + names };
+  }
+
+  const css = (s) => JSON.stringify(s);
+  function langVars(p) {
+    const L = LANGS[p.lang];
+    const hide = p.names === "hide";
+    return `:root {
+  --ss-kw: ${css(hide ? "" : L.kw)}; --ss-op: ${css(hide ? "" : L.op)}; --ss-term: ${css(L.term)};
+  --ss-cmt: ${css(L.cmt)}; --ss-ext: ${css(L.ext)};
+  --ss-media-pre: ${css(L.media[0])}; --ss-media-post: ${css(L.media[1])};
+  --ss-tabname: ${css(p.names === "show" ? "" : "chat")};
+}`;
+  }
+
+  function identifier(name, lang) {
+    if (!name) return "";
+    if (LANGS[lang].quoteKeys) return JSON.stringify(name);
+    let id = name.replace(/[^\p{L}\p{N}_$]/gu, "_");
+    if (/^\p{N}/u.test(id)) id = "_" + id;
+    return id;
+  }
+
+  // Message content fingerprint. Instagram recycles message nodes while you
+  // scroll, so a node that held text can later hold a photo: anything we
+  // decided about a node is redone when its fingerprint changes.
+  function contentSig(art) {
+    let sig = art.textContent.length + ":" + art.textContent.slice(0, 40);
+    for (const m of art.querySelectorAll("img, video")) {
+      sig += "|" + m.tagName + (m.currentSrc || m.src || "").slice(-48) + (m.complete === false ? "~" : "");
+    }
+    return sig;
+  }
+  const revealedSigs = new Set();
+  const watched = new WeakSet();
+  const sideOf = new Map(); // sender -> true when it is you
+  const anonNames = new WeakMap(); // list -> Map(sender -> user1, user2...)
+
   function scanEditor() {
     const list = document.querySelector('[data-pagelet="IGDMessagesList"]');
     if (!list) return;
+    const prefs = editorPrefs();
+
+    let vars = document.getElementById(VARS_ID);
+    if (!vars) {
+      vars = document.createElement("style");
+      vars.id = VARS_ID;
+    }
+    if (!vars.isConnected) (document.head || document.documentElement).appendChild(vars);
+    const varCss = langVars(prefs);
+    if (vars.textContent !== varCss) vars.textContent = varCss;
+
     // Thread header becomes an editor tab: drop the avatar, keep the name.
     const header = document.querySelector('[data-pagelet^="IGDInboxHeader"]');
     const tab = header && header.querySelector('a[href^="/"]');
-    if (tab && !tab.hasAttribute("data-ss-tab")) {
-      tab.setAttribute("data-ss-tab", "");
-      const img = tab.querySelector("img");
-      if (img) {
-        let box = img;
-        while (box.parentElement && box.parentElement !== tab && !box.parentElement.textContent.trim()) box = box.parentElement;
-        if (box.parentElement !== tab || tab.textContent.trim()) box.setAttribute("data-ss-edhide", "");
+    if (tab) {
+      if (!tab.hasAttribute("data-ss-tab")) {
+        tab.setAttribute("data-ss-tab", "");
+        const img = tab.querySelector("img");
+        if (img) {
+          let box = img;
+          while (box.parentElement && box.parentElement !== tab && !box.parentElement.textContent.trim()) box = box.parentElement;
+          if (box.parentElement !== tab || tab.textContent.trim()) box.setAttribute("data-ss-edhide", "");
+        }
       }
+      if (tab.getAttribute("data-ss-names") !== prefs.names) tab.setAttribute("data-ss-names", prefs.names);
     }
     // Composer: a prompt in front of the text box.
     const box = document.querySelector('[data-pagelet^="IGDComposer"] [role="textbox"]');
     if (box && box.parentElement && !box.parentElement.hasAttribute("data-ss-prompt")) box.parentElement.setAttribute("data-ss-prompt", "");
+
     if (!list.hasAttribute("data-ss-editor")) list.setAttribute("data-ss-editor", "");
+    if (list.getAttribute("data-ss-names") !== prefs.names) list.setAttribute("data-ss-names", prefs.names);
+    if (!watched.has(list)) {
+      // New messages appear while scrolling back: style them right away.
+      watched.add(list);
+      new MutationObserver(queueEditor).observe(list, { childList: true, subtree: true });
+    }
+    let anon = anonNames.get(list);
+    if (!anon) anonNames.set(list, (anon = new Map()));
+
     for (const row of list.querySelectorAll('[role="group"][tabindex="-1"]')) {
       const art = row.querySelector('[role="article"][aria-roledescription="message"]');
       if (!art) {
         if (!row.hasAttribute("data-ss-meta") && row.textContent.trim()) row.setAttribute("data-ss-meta", "");
         continue;
       }
+      if (row.hasAttribute("data-ss-meta")) row.removeAttribute("data-ss-meta");
       // Time separators ("5:21 PM") sit right before the row they head.
       const prev = row.previousElementSibling;
       if (prev && !prev.hasAttribute("data-ss-meta") && !prev.querySelector('[role="article"]') && prev.textContent.trim()) {
         prev.setAttribute("data-ss-meta", "");
       }
-      if (row.hasAttribute("data-ss-line") && art.hasAttribute("data-ss-kind")) continue;
+
+      const content = contentSig(art);
+      const sig = prefs.key + "#" + content;
+      if (art.getAttribute("data-ss-sig") === sig) continue;
+      art.setAttribute("data-ss-sig", sig);
       row.setAttribute("data-ss-line", "");
+      if (revealedSigs.has(content)) art.setAttribute("data-ss-revealed", "");
+      else art.removeAttribute("data-ss-revealed");
 
       // Sender: "React to message from <username>" (English UI); else the side it sits on.
+      // Which side it sits on can only be measured before our alignment CSS
+      // applies to the row; after that, go by what we learned per sender.
       const react = row.querySelector('svg[aria-label^="React to message from "]');
-      const rb = row.getBoundingClientRect();
-      const ab = art.getBoundingClientRect();
-      const mine = ab.left + ab.width / 2 > rb.left + rb.width / 2;
-      const sender = react ? react.getAttribute("aria-label").slice("React to message from ".length) : mine ? "you" : "them";
+      const name = react ? react.getAttribute("aria-label").slice("React to message from ".length) : "";
+      let mine;
+      if (!row.querySelector("[data-ss-align]")) {
+        const rb = row.getBoundingClientRect();
+        const ab = art.getBoundingClientRect();
+        mine = ab.left + ab.width / 2 > rb.left + rb.width / 2;
+        if (name) sideOf.set(name, mine);
+      } else {
+        mine = name && sideOf.has(name) ? sideOf.get(name) : art.getAttribute("data-ss-side") === "out";
+      }
+      const sender = name || (mine ? "you" : "them");
+      let shown = sender;
+      if (prefs.names === "hide") shown = "";
+      else if (prefs.names === "anon") {
+        if (mine) shown = "me";
+        else {
+          if (!anon.has(sender)) anon.set(sender, "user" + (anon.size + 1));
+          shown = anon.get(sender);
+        }
+      }
       art.setAttribute("data-ss-sender", sender);
+      art.setAttribute("data-ss-ident", identifier(shown, prefs.lang));
       art.setAttribute("data-ss-side", mine ? "out" : "in");
+      if (art.parentElement) art.parentElement.setAttribute("data-ss-kwhost", "");
 
       // Left-align everything between the row and the message, and drop the
       // avatar column and spacers next to it.
@@ -225,6 +338,9 @@
         if (el !== art) el.setAttribute("data-ss-align", "");
         for (const sib of el.parentElement ? el.parentElement.children : []) {
           if (sib === el || sib.querySelector('[role="article"]')) continue;
+          sib.removeAttribute("data-ss-actions");
+          sib.removeAttribute("data-ss-gutterhide");
+          sib.removeAttribute("data-ss-note");
           if (sib.querySelector('[role="button"] svg')) {
             sib.setAttribute("data-ss-actions", ""); // react / reply / more: shown on hover
           } else if (sib.querySelector('img, a[aria-label^="Open the profile"]') || !sib.textContent.trim()) {
@@ -235,31 +351,62 @@
         }
       }
 
-      // Media: big image, video, audio or an empty (attachment-only) message.
-      const bigImg = [...art.querySelectorAll("img")].some((i) => i.getBoundingClientRect().width > 60 || i.naturalWidth > 60);
+      // Media: video, audio, a large or still-loading image, or an empty
+      // (attachment-only) message.
+      const imgs = [...art.querySelectorAll("img")];
+      const noText = !art.textContent.trim();
+      for (const i of imgs) {
+        // Measure before our own CSS hides it; once marked, keep the mark for that src.
+        const src = i.currentSrc || i.src || "";
+        const big =
+          noText || i.getAttribute("data-ss-media") === src || i.getBoundingClientRect().width > 40 || i.naturalWidth > 60 || !i.complete;
+        if (big) i.setAttribute("data-ss-media", src);
+        else i.removeAttribute("data-ss-media");
+      }
       const kind = art.querySelector("video")
         ? "video"
         : art.querySelector("audio, [aria-label*='audio' i], [aria-label*='voice' i]")
         ? "audio"
-        : bigImg
+        : imgs.some((i) => i.hasAttribute("data-ss-media")) && noText
         ? "image"
-        : !art.textContent.trim()
+        : noText
         ? "attachment"
         : "text";
       art.setAttribute("data-ss-kind", kind);
+      const L = LANGS[prefs.lang];
+      const holder = art.firstElementChild;
+      if (holder) holder.setAttribute("data-ss-ph", L.media[0] + kind + ": click to view" + L.media[1]);
     }
   }
+
+  // Instagram swaps message content on scroll and when images load, without
+  // always adding nodes. Re-check shortly after either.
+  let editorTimer = 0;
+  function queueEditor() {
+    if (!SS.declutterState || !SS.declutterState().codeEditor || editorTimer) return;
+    editorTimer = setTimeout(() => {
+      editorTimer = 0;
+      scanEditor();
+    }, 30);
+  }
+  document.addEventListener("scroll", queueEditor, { capture: true, passive: true });
+  document.addEventListener("load", (e) => {
+    if (e.target && e.target.closest && e.target.closest("[data-ss-editor]")) queueEditor();
+  }, true);
 
   // First click on a hidden media line reveals it instead of opening it.
   document.addEventListener(
     "click",
     (e) => {
       if (!SS.declutterState || !SS.declutterState().codeEditor) return;
-      const art = e.target.closest && e.target.closest('[data-ss-editor] [data-ss-kind]:not([data-ss-kind="text"]):not([data-ss-revealed])');
+      const art = e.target.closest && e.target.closest('[data-ss-editor] [role="article"]:not([data-ss-revealed])');
       if (!art) return;
+      const kind = art.getAttribute("data-ss-kind");
+      if (kind === "text" && !art.querySelector("[data-ss-media], video")) return;
       e.preventDefault();
       e.stopPropagation();
       art.setAttribute("data-ss-revealed", "");
+      revealedSigs.add(contentSig(art));
     },
     true
   );
@@ -269,10 +416,11 @@
   const TEXT = `${ED} [role="article"][data-ss-kind="text"]`;
   const HEADER = '[data-pagelet^="IGDInboxHeader"]';
   const COMPOSER = '[data-pagelet^="IGDComposer"]';
-  // Each message reads as one line of an object literal:
-  //   12  khoa.levi: "see you at 8",
-  //   13  you: /* image: click to view */
-  // Colors come from the theme's syntax palette (--ss-* in core.js).
+  // Each message reads as one line of code, for example in JavaScript:
+  //   12  const khoa_levi = "see you at 8";
+  //   13  const me = /* image: click to view */;
+  // Colors come from the theme's syntax palette (--ss-* in core.js); the
+  // language tokens come from langVars().
   const EDITOR_CSS = `
 ${ED}, ${HEADER}, ${COMPOSER} { font-family: ${SS.CODE_FONT} !important; }
 ${ED} *, ${HEADER} *, ${COMPOSER} * { font-family: inherit !important; }
@@ -294,7 +442,8 @@ ${ED} [data-ss-align] {
 ${ED} [data-ss-gutterhide] { display: none !important; }
 ${ED} [data-ss-note] { order: 2; margin: 0 0 0 12px !important; align-self: center; font-size: 12px; font-style: italic; }
 ${ED} [data-ss-note], ${ED} [data-ss-note] * { color: var(--ss-comment) !important; background: transparent !important; border-color: transparent !important; }
-${ED} [data-ss-note]::before { content: "// "; }
+${ED}:not([data-ss-names="show"]) [data-ss-note] { display: none !important; }
+${ED} [data-ss-note]::before { content: var(--ss-cmt, "// "); white-space: pre; }
 ${ED} [data-ss-revealed] { align-items: flex-start !important; }
 ${ED} [data-ss-actions] { order: 3; margin-left: 12px !important; visibility: hidden; align-self: center; }
 ${ED} [data-ss-line]:hover [data-ss-actions] { visibility: visible; }
@@ -306,33 +455,36 @@ ${ED} [role="article"] [role="presentation"] {
   min-height: 0 !important; max-width: none !important; outline: 0 !important;
 }
 ${ED} [role="article"] [role="presentation"] * { color: inherit !important; font-size: inherit !important; line-height: inherit !important; }
-${ED} [role="article"][data-ss-sender]::before {
-  content: attr(data-ss-sender); flex: none; color: var(--ss-property, rgb(var(--ig-link)));
+${ED} [data-ss-kwhost]::before { content: var(--ss-kw, ""); flex: none; white-space: pre; line-height: 22px; font-size: 13.5px; color: var(--ss-keyword, rgb(var(--ig-primary-button))); }
+${ED} [role="article"][data-ss-ident]::before {
+  content: attr(data-ss-ident); flex: none; color: var(--ss-property, rgb(var(--ig-link)));
 }
-${ED} [role="article"][data-ss-side="out"]::before { color: var(--ss-keyword, rgb(var(--ig-primary-button))); }
-${ED} [role="article"][data-ss-sender] > * { display: flex; align-items: baseline; }
-${ED} [role="article"][data-ss-sender] > *::before { content: ":"; margin-right: 1ch; color: var(--ss-punct, inherit); }
+${ED} [role="article"][data-ss-side="out"]::before { color: var(--ss-func, rgb(var(--ig-primary-button))); }
+${ED} [role="article"][data-ss-ident] > * { display: flex; align-items: baseline; }
+${ED} [role="article"][data-ss-ident] > *::before { content: var(--ss-op, ": "); white-space: pre; color: var(--ss-punct, inherit); }
+${ED} [role="article"][data-ss-ident]::after { content: var(--ss-term, ""); color: var(--ss-punct, inherit); }
+${ED} [role="article"]:not([data-ss-revealed]) :is([data-ss-media], video) { display: none !important; }
+${ED} [role="article"]:not([data-ss-sig]) { visibility: hidden !important; }
 ${TEXT} [role="presentation"], ${TEXT} [role="presentation"] div, ${TEXT} [role="presentation"] span { display: inline !important; padding: 0 !important; }
 ${TEXT} [role="presentation"] *::before, ${TEXT} [role="presentation"] *::after { display: none !important; }
 ${ED} [role="article"] * { background-color: transparent !important; box-shadow: none !important; }
 ${TEXT} [role="presentation"] { color: var(--ss-string, rgb(var(--ig-primary-text))) !important; white-space: pre-wrap; }
 ${TEXT} [role="presentation"]::before, ${TEXT} [role="presentation"]::after { content: '"'; }
-${TEXT}::after { content: ","; color: var(--ss-punct, inherit); }
 ${ED} a { color: var(--ss-func, rgb(var(--ig-link))) !important; text-decoration: underline !important; }
 
 ${MEDIA} > * > * { display: none !important; }
-${MEDIA}::after {
-  content: "/* " attr(data-ss-kind) ": click to view */"; cursor: pointer; font-style: italic;
+${MEDIA} > [data-ss-ph]::after {
+  content: attr(data-ss-ph); cursor: pointer; font-style: italic; white-space: pre;
   color: var(--ss-comment, rgb(var(--ig-secondary-text)));
 }
-${MEDIA}:hover::after { color: rgb(var(--ig-primary-text)); text-decoration: underline; }
+${MEDIA}:hover > [data-ss-ph]::after { color: rgb(var(--ig-primary-text)); text-decoration: underline; }
 
 ${ED} [data-ss-meta] {
   display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important;
   padding: 6px 0 6px 70px !important; font-size: 12.5px; font-style: italic;
 }
 ${ED} [data-ss-meta], ${ED} [data-ss-meta] * { color: var(--ss-comment, rgb(var(--ig-secondary-text))) !important; }
-${ED} [data-ss-meta]::before { content: "// "; white-space: pre; }
+${ED} [data-ss-meta]::before { content: var(--ss-cmt, "// "); white-space: pre; }
 ${ED} [data-ss-meta] * {
   justify-content: flex-start !important; align-items: flex-start !important; text-align: left !important;
   margin: 0 !important; padding: 0 !important; width: auto !important; font-size: inherit !important;
@@ -349,6 +501,10 @@ ${HEADER} > div, ${HEADER} > div > div { background: transparent !important; }
 }
 [data-ss-tab]::before { content: "{ }"; font-weight: 700; font-size: 13px; color: var(--ss-func, rgb(var(--ig-link))); }
 [data-ss-tab] h2, [data-ss-tab] h2 * { font-size: 13.5px !important; font-weight: 500 !important; }
+[data-ss-tab] h2 { display: flex !important; align-items: baseline; }
+[data-ss-tab] h2::after { content: var(--ss-ext, ""); color: var(--ss-comment, inherit); }
+[data-ss-tab]:not([data-ss-names="show"]) > * { display: none !important; }
+[data-ss-tab]:not([data-ss-names="show"])::after { content: var(--ss-tabname, "chat") var(--ss-ext, ""); font-size: 13.5px; }
 
 ${COMPOSER} { border-top: 1px solid rgb(var(--ig-separator)) !important; }
 ${COMPOSER} div { border-radius: 3px !important; }
@@ -371,6 +527,14 @@ div[role="textbox"][contenteditable="true"] { font-family: ${SS.CODE_FONT} !impo
       { key: "metaLinks", label: "\u201cAlso from Meta\u201d menu", default: false },
       { key: "dmCompact", label: "Hide the chat list", default: false, group: "Direct messages", css: DM_LIST_CSS },
       { key: "codeEditor", label: "Code editor look for chats", default: false, group: "Direct messages", css: EDITOR_CSS },
+      {
+        key: "codeLang",
+        label: "Language",
+        default: "js",
+        group: "Direct messages",
+        choices: Object.entries(LANGS).map(([v, l]) => [v, l.label]),
+      },
+      { key: "codeNames", label: "Names in chats", default: "show", group: "Direct messages", choices: NAME_MODES },
     ],
     scan() {
       scan();

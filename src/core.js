@@ -144,6 +144,8 @@ html {
   --ss-keyword: ${syn.keyword}; --ss-property: ${syn.property}; --ss-string: ${syn.string};
   --ss-func: ${syn.func}; --ss-comment: ${syn.comment}; --ss-punct: ${syn.punct};
   --ss-line-highlight: ${syn.lineHighlight};
+  --ss-statusbar: ${c.statusBar}; --ss-statusbar-text: ${c.statusBarText}; --ss-editor-bg: ${c.bg};
+  --ss-editor-text: ${c.text}; --ss-editor-sidebar: ${c.sidebar}; --ss-editor-border: ${c.border};
   color-scheme: ${theme.type === "light" ? "light" : "dark"} !important;
   scrollbar-color: ${c.border} ${c.bg};
 }

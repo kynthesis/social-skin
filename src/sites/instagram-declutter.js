@@ -617,6 +617,346 @@ ${COMPOSER} div { border-radius: 3px !important; }
 div[role="textbox"][contenteditable="true"] { font-family: ${SS.CODE_FONT} !important; }
 `;
 
+  /* ---------- Stealth mode ---------- */
+
+  // One switch for texting in public: the code look, aliases, folded chat
+  // list and a quiet page, plus an editor-like tab title, favicon and status
+  // bar. Double Esc swaps everything for a fake code file and back.
+  const STEALTH_FILES = {
+    js: `// Retry a request with exponential backoff.
+import { setTimeout as sleep } from "node:timers/promises";
+
+const MAX_TRIES = 5;
+
+export async function withRetry(task, { base = 200, factor = 2 } = {}) {
+  let delay = base;
+  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+    try {
+      return await task(attempt);
+    } catch (err) {
+      if (attempt === MAX_TRIES || !isRetryable(err)) throw err;
+      await sleep(delay);
+      delay *= factor;
+    }
+  }
+}
+
+function isRetryable(err) {
+  return err.code === "ECONNRESET" || err.status >= 500;
+}`,
+    ts: `// Retry a request with exponential backoff.
+type Task<T> = (attempt: number) => Promise<T>;
+
+const MAX_TRIES = 5;
+
+export async function withRetry<T>(task: Task<T>, base = 200, factor = 2): Promise<T> {
+  let delay = base;
+  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+    try {
+      return await task(attempt);
+    } catch (err: any) {
+      if (attempt === MAX_TRIES || !isRetryable(err)) throw err;
+      await new Promise((r) => setTimeout(r, delay));
+      delay *= factor;
+    }
+  }
+  throw new Error("unreachable");
+}
+
+function isRetryable(err: { code?: string; status?: number }): boolean {
+  return err.code === "ECONNRESET" || (err.status ?? 0) >= 500;
+}`,
+    py: `# Retry a request with exponential backoff.
+import time
+from typing import Callable, TypeVar
+
+T = TypeVar("T")
+MAX_TRIES = 5
+
+
+def with_retry(task: Callable[[int], T], base: float = 0.2, factor: float = 2.0) -> T:
+    delay = base
+    for attempt in range(1, MAX_TRIES + 1):
+        try:
+            return task(attempt)
+        except (ConnectionError, TimeoutError) as err:
+            if attempt == MAX_TRIES:
+                raise
+            print(f"attempt {attempt} failed: {err}")
+            time.sleep(delay)
+            delay *= factor
+    raise RuntimeError("unreachable")`,
+    go: `// Retry a request with exponential backoff.
+package retry
+
+import (
+	"errors"
+	"time"
+)
+
+const maxTries = 5
+
+func WithRetry(task func(attempt int) error, base time.Duration) error {
+	delay := base
+	var err error
+	for attempt := 1; attempt <= maxTries; attempt++ {
+		if err = task(attempt); err == nil {
+			return nil
+		}
+		time.Sleep(delay)
+		delay *= 2
+	}
+	return errors.Join(errors.New("retry: giving up"), err)
+}`,
+    rs: `// Retry a request with exponential backoff.
+use std::{thread, time::Duration};
+
+const MAX_TRIES: u32 = 5;
+
+pub fn with_retry<T, E>(mut task: impl FnMut(u32) -> Result<T, E>) -> Result<T, E> {
+    let mut delay = Duration::from_millis(200);
+    let mut attempt = 1;
+    loop {
+        match task(attempt) {
+            Ok(value) => return Ok(value),
+            Err(err) if attempt == MAX_TRIES => return Err(err),
+            Err(_) => {
+                thread::sleep(delay);
+                delay *= 2;
+                attempt += 1;
+            }
+        }
+    }
+}`,
+    c: `// Retry a request with exponential backoff.
+#include <stdio.h>
+#include <unistd.h>
+
+#define MAX_TRIES 5
+
+typedef int (*task_fn)(int attempt);
+
+int with_retry(task_fn task, unsigned base_ms) {
+    unsigned delay = base_ms;
+    for (int attempt = 1; attempt <= MAX_TRIES; attempt++) {
+        int rc = task(attempt);
+        if (rc == 0) return 0;
+        fprintf(stderr, "attempt %d failed: %d\\n", attempt, rc);
+        usleep(delay * 1000);
+        delay *= 2;
+    }
+    return -1;
+}`,
+    json: `{
+  "name": "retry-client",
+  "version": "2.3.1",
+  "private": true,
+  "retry": {
+    "maxTries": 5,
+    "baseDelayMs": 200,
+    "factor": 2,
+    "retryOn": ["ECONNRESET", "ETIMEDOUT", 502, 503, 504]
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "node --test",
+    "lint": "eslint src"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}`,
+  };
+  const KEYWORDS = {
+    js: "import export from const let async await function for return try catch if throw new",
+    ts: "import export from const let async await function for return try catch if throw new type any number boolean string Promise",
+    py: "import from def for in return try except as if raise while None True False print",
+    go: "package import const func var for if return nil error",
+    rs: "use const pub fn let mut loop match return if Ok Err impl",
+    c: "include define typedef int unsigned for if return void char",
+    json: "true false null",
+  };
+  const FAVICON_COLORS = { js: "#d7ba3c", ts: "#3178c6", py: "#3572a5", go: "#00add8", rs: "#c7543a", c: "#5c6bc0", json: "#a0a0a0" };
+  const FAVICON_TEXT = { js: "JS", ts: "TS", py: "PY", go: "GO", rs: "RS", c: "C", json: "{}" };
+
+  function esc(t) {
+    return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  // Tiny highlighter: comments, strings, numbers and keywords.
+  function highlight(code, lang) {
+    const kw = new Set(KEYWORDS[lang].split(" "));
+    const cmt = lang === "py" ? "#" : "//";
+    const re = new RegExp(
+      `(${cmt === "#" ? "#" : "\\/\\/"}.*$)|("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\`[^\`]*\`)|(\\b\\d[\\d_.]*\\b)|([A-Za-z_][\\w]*)`,
+      "gm"
+    );
+    let out = "";
+    let last = 0;
+    for (const m of code.matchAll(re)) {
+      out += esc(code.slice(last, m.index));
+      const [t, c, s, n, w] = m;
+      if (c) out += `<span style="color:var(--ss-comment);font-style:italic">${esc(c)}</span>`;
+      else if (s) out += `<span style="color:var(--ss-string)">${esc(s)}</span>`;
+      else if (n) out += `<span style="color:var(--ss-func)">${esc(n)}</span>`;
+      else if (kw.has(w)) out += `<span style="color:var(--ss-keyword)">${esc(w)}</span>`;
+      else if (code[m.index + t.length] === "(") out += `<span style="color:var(--ss-func)">${esc(w)}</span>`;
+      else out += esc(t);
+      last = m.index + t.length;
+    }
+    return out + esc(code.slice(last));
+  }
+
+  const PANIC_ID = "socialskin-panic";
+  const BAR_ID = "socialskin-stealthbar";
+  let savedTitle = null;
+
+  function stealthOn() {
+    return !!(SS.declutterState && SS.declutterState().stealth);
+  }
+  function stealthLang() {
+    const v = SS.declutterState().codeLang;
+    return LANGS[v] ? v : "js";
+  }
+  function stealthFile() {
+    const ext = LANGS[stealthLang()].ext;
+    const path = location.pathname;
+    return (path.startsWith("/direct/t/") ? "chat" : path.startsWith("/direct/") ? "inbox" : "main") + ext;
+  }
+
+  function faviconHref(lang) {
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="${FAVICON_COLORS[lang]}"/>` +
+      `<text x="8" y="11.5" font-family="monospace" font-size="7.5" font-weight="700" text-anchor="middle" fill="#fff">${FAVICON_TEXT[lang]}</text></svg>`;
+    return "data:image/svg+xml," + encodeURIComponent(svg);
+  }
+
+  function applyStealthChrome() {
+    const on = stealthOn();
+    const icons = document.querySelectorAll('link[rel~="icon"]');
+    if (!on) {
+      if (savedTitle !== null) {
+        document.title = savedTitle;
+        savedTitle = null;
+      }
+      for (const l of icons) {
+        if (l.hasAttribute("data-ss-href")) {
+          l.href = l.getAttribute("data-ss-href");
+          l.removeAttribute("data-ss-href");
+        }
+      }
+      for (const id of [BAR_ID, PANIC_ID]) {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+      }
+      return;
+    }
+    const lang = stealthLang();
+    const file = stealthFile();
+    const title = file + " — workspace";
+    if (document.title !== title) {
+      if (savedTitle === null || !document.title.endsWith("— workspace")) savedTitle = document.title;
+      document.title = title;
+    }
+    const href = faviconHref(lang);
+    for (const l of icons) {
+      if (!l.hasAttribute("data-ss-href")) l.setAttribute("data-ss-href", l.getAttribute("href") || "");
+      if (l.getAttribute("href") !== href) l.setAttribute("href", href);
+    }
+    if (!icons.length && document.head) {
+      document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon", href }));
+    }
+
+    if (!document.body) return;
+    let bar = document.getElementById(BAR_ID);
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = BAR_ID;
+      bar.setAttribute("aria-hidden", "true");
+    }
+    if (!bar.isConnected) document.body.appendChild(bar);
+    const lines = document.querySelectorAll("[data-ss-line]").length || 1;
+    const text = `⎇ main|⊗ 0  ⚠ 0|Ln ${lines}, Col 1    Spaces: ${lang === "go" ? "Tab" : 4}    UTF-8    LF    ${LANGS[lang].label}`;
+    if (bar.getAttribute("data-text") !== text) {
+      bar.setAttribute("data-text", text);
+      const [a, b, c] = text.split("|");
+      bar.replaceChildren(
+        Object.assign(document.createElement("span"), { textContent: a }),
+        Object.assign(document.createElement("span"), { textContent: b }),
+        Object.assign(document.createElement("span"), { textContent: c, className: "r" })
+      );
+    }
+  }
+
+  function togglePanic() {
+    let cover = document.getElementById(PANIC_ID);
+    if (cover) {
+      cover.remove();
+      return;
+    }
+    const lang = stealthLang();
+    const code = STEALTH_FILES[lang];
+    const file = "retry" + LANGS[lang].ext;
+    cover = document.createElement("div");
+    cover.id = PANIC_ID;
+    cover.setAttribute("aria-hidden", "true");
+    const nums = code.split("\n").map((_, i) => i + 1).join("\n");
+    cover.innerHTML =
+      `<div class="tabs"><span class="tab">${esc(file)}</span></div>` +
+      `<div class="crumbs">src › ${esc(file)}</div>` +
+      `<div class="body"><pre class="nums">${nums}</pre><pre class="code">${highlight(code, lang)}</pre></div>`;
+    document.documentElement.appendChild(cover);
+  }
+
+  // Double Esc: panic screen on and off.
+  let lastEsc = 0;
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Escape" || !stealthOn()) return;
+      const now = Date.now();
+      if (now - lastEsc < 450) {
+        lastEsc = 0;
+        e.preventDefault();
+        e.stopPropagation();
+        togglePanic();
+      } else {
+        lastEsc = now;
+      }
+    },
+    true
+  );
+  // Instagram rewrites the title (unread counts and such): keep ours.
+  setInterval(() => {
+    if (stealthOn() || savedTitle !== null) applyStealthChrome();
+  }, 1000);
+
+  const STEALTH_CSS = `
+svg[aria-label="Instagram"] { display: none !important; }
+#socialskin-statusbar { display: none !important; }
+body { padding-bottom: 22px !important; }
+#${BAR_ID} {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147483646;
+  height: 22px; display: flex; align-items: center; gap: 18px; padding: 0 10px;
+  background: var(--ss-statusbar, #007acc); color: var(--ss-statusbar-text, #fff);
+  font: 12px/22px ${SS.CODE_FONT}; pointer-events: none; user-select: none; white-space: pre;
+}
+#${BAR_ID} .r { margin-left: auto; }
+[data-ss-editor] [data-ss-line]:not(:hover) [role="article"] [role="presentation"] { filter: blur(3.5px); }
+#${PANIC_ID} {
+  position: fixed; inset: 0 0 22px 0; z-index: 2147483645; display: flex; flex-direction: column;
+  background: var(--ss-editor-bg, #1e1e1e); color: var(--ss-editor-text, #d4d4d4);
+  font: 13.5px/21px ${SS.CODE_FONT}; cursor: text;
+}
+#${PANIC_ID} .tabs { display: flex; background: var(--ss-editor-sidebar, #252526); border-bottom: 1px solid var(--ss-editor-border, #333); }
+#${PANIC_ID} .tab { padding: 8px 18px; background: var(--ss-editor-bg, #1e1e1e); border-top: 2px solid var(--ss-keyword, #569cd6); font-size: 13px; }
+#${PANIC_ID} .crumbs { padding: 4px 18px; font-size: 12px; opacity: .65; }
+#${PANIC_ID} .body { display: flex; overflow: auto; flex: 1; padding-top: 4px; }
+#${PANIC_ID} pre { margin: 0; font: inherit; tab-size: 4; }
+#${PANIC_ID} .nums { width: 56px; padding-right: 22px; text-align: right; color: var(--ss-comment, #858585); opacity: .75; user-select: none; }
+#${PANIC_ID} .code { flex: 1; }
+`;
+
   SS.registerDeclutter({
     site: "instagram",
     title: "Hide on Instagram",
@@ -628,6 +968,26 @@ div[role="textbox"][contenteditable="true"] { font-family: ${SS.CODE_FONT} !impo
       { key: "counts", label: "Like and comment counts", default: false },
       { key: "messagesBubble", label: "Floating Messages bubble", default: false },
       { key: "metaLinks", label: "\u201cAlso from Meta\u201d menu", default: false },
+      {
+        key: "stealth",
+        label: "Stealth mode (double Esc: fake code screen)",
+        default: false,
+        group: "Stealth",
+        css: STEALTH_CSS,
+        // Turning it on switches these on too; turning it off puts them back.
+        preset: (d) => ({
+          codeEditor: true,
+          dmCompact: true,
+          codeNames: d.codeNames === "show" ? "alias" : d.codeNames,
+          ads: true,
+          suggested: true,
+          stories: true,
+          reels: true,
+          counts: true,
+          messagesBubble: true,
+          metaLinks: true,
+        }),
+      },
       { key: "dmCompact", label: "Hide the chat list", default: false, group: "Direct messages", css: DM_LIST_CSS },
       { key: "codeEditor", label: "Code editor look for chats", default: false, group: "Direct messages", css: EDITOR_CSS },
       {
@@ -643,6 +1003,7 @@ div[role="textbox"][contenteditable="true"] { font-family: ${SS.CODE_FONT} !impo
       scan();
       scanDirect();
       if (SS.declutterState && SS.declutterState().codeEditor) scanEditor();
+      applyStealthChrome();
     },
   });
 })();

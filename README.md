@@ -32,6 +32,12 @@ Free, open-source Chrome extension.
   timestamps become comments in the language's style, and images, videos, audio and other
   attachments stay hidden as `/* image: click to view */` until you click them, even after
   scrolling. Ad, suggestion and sender detection reads Instagram's English labels.
+- Stealth mode on Instagram (floating panel, "Stealth"): text in public and look like you're coding.
+  One switch turns on the code editor look, code aliases for names, the folded chat list and every
+  "hide" option. The browser tab reads `chat.py — workspace` with a matching file icon, Instagram's
+  logo is hidden, an editor status bar sits at the bottom, and messages stay blurred until you
+  hover a line. Press Esc twice to swap the page for a believable code file, and twice again to
+  come back. Turning it off restores your earlier settings.
 - Open tabs update live when you change a setting
 
 ## Privacy

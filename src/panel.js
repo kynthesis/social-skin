@@ -23,7 +23,7 @@
   if (declutter) for (const item of declutter.items) declutterDefaults[item.key] = item.choices ? item.default : !!item.default;
 
   // Storage defaults. (No null values: storage.get ignores them.)
-  const STORAGE_DEFAULTS = Object.assign({}, SS.DEFAULTS, { declutter: declutterDefaults, panelPos: {} });
+  const STORAGE_DEFAULTS = Object.assign({}, SS.DEFAULTS, { declutter: declutterDefaults, panelPos: {}, presetPrev: {} });
 
   let settings = JSON.parse(JSON.stringify(STORAGE_DEFAULTS));
   let host = null;
@@ -227,7 +227,26 @@ footer :only-child { margin-left: auto; }
         for (const i of main) next[i.key] = !allOn;
         save({ declutter: next });
       });
-      const setItem = (key, v) => save({ declutter: Object.assign({}, settings.declutter, { [key]: v }) });
+      // Items with a preset (stealth mode) switch other items too, and put
+      // them back as they were when turned off.
+      const setItem = (key, v) => {
+        const item = declutter.items.find((i) => i.key === key);
+        const next = Object.assign({}, settings.declutter, { [key]: v });
+        const patch = { declutter: next };
+        if (item && item.preset) {
+          if (v) {
+            const over = item.preset(settings.declutter);
+            const prev = {};
+            for (const k of Object.keys(over)) prev[k] = settings.declutter[k];
+            patch.presetPrev = Object.assign({}, settings.presetPrev, { [key]: prev });
+            Object.assign(next, over);
+          } else {
+            const prev = settings.presetPrev[key];
+            if (prev) for (const [k, val] of Object.entries(prev)) if (val !== undefined) next[k] = val;
+          }
+        }
+        save(patch);
+      };
       const row = (item) =>
         item.choices
           ? selectRow(item.label, item.choices, settings.declutter[item.key], (v) => setItem(item.key, v), "hide:" + item.key)
@@ -370,6 +389,7 @@ footer :only-child { margin-left: auto; }
     for (const [k, v] of Object.entries(stored)) if (v !== undefined) s[k] = v;
     s.declutter = Object.assign({}, declutterDefaults, stored.declutter || {});
     s.panelPos = stored.panelPos || {};
+    s.presetPrev = stored.presetPrev || {};
     return s;
   }
 

@@ -1,0 +1,27 @@
+/* GitHub Light */
+globalThis.SocialSkin.registerTheme({
+  id: "github-light",
+  name: "GitHub Light",
+  type: "light",
+  credit: "Inspired by GitHub's light theme",
+  colors: {
+    bg: "#ffffff",
+    sidebar: "#f6f8fa",
+    elevated: "#ffffff",
+    hover: "#eaeef2",
+    border: "#d0d7de",
+    input: "#f6f8fa",
+    text: "#1f2328",
+    textMuted: "#656d76",
+    accent: "#0969da",
+    accentText: "#ffffff",
+    link: "#0969da",
+    danger: "#cf222e",
+    bubbleOut: "#0969da",
+    bubbleOutText: "#ffffff",
+    bubbleIn: "#eaeef2",
+    bubbleInText: "#1f2328",
+    statusBar: "#f6f8fa",
+    statusBarText: "#1f2328",
+  },
+});

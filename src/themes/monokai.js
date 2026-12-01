@@ -1,0 +1,27 @@
+/* Monokai Classic */
+globalThis.SocialSkin.registerTheme({
+  id: "monokai",
+  name: "Monokai Classic",
+  type: "dark",
+  credit: "Palette from the classic Monokai color scheme",
+  colors: {
+    bg: "#272822",
+    sidebar: "#1e1f1c",
+    elevated: "#31322c",
+    hover: "#3e3d32",
+    border: "#49483e",
+    input: "#1e1f1c",
+    text: "#f8f8f2",
+    textMuted: "#a59f85",
+    accent: "#a6e22e",
+    accentText: "#272822",
+    link: "#66d9ef",
+    danger: "#f92672",
+    bubbleOut: "#a6e22e",
+    bubbleOutText: "#272822",
+    bubbleIn: "#3e3d32",
+    bubbleInText: "#f8f8f2",
+    statusBar: "#414339",
+    statusBarText: "#f8f8f2",
+  },
+});

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>SocialSkin</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../icons/icon32.png" alt="" width="20" height="20">
+    <h1>SocialSkin</h1>
+    <label class="switch" title="Turn theming on or off">
+      <input type="checkbox" id="enabled">
+      <span class="slider"></span>
+    </label>
+  </header>
+
+  <main>
+    <section>
+      <h2>Theme</h2>
+      <div id="themes" class="grid" role="radiogroup" aria-label="Theme"></div>
+    </section>
+
+    <section class="options">
+      <label class="row">
+        <span>Code font<small>Monospace text everywhere</small></span>
+        <span class="switch"><input type="checkbox" id="codeFont"><span class="slider"></span></span>
+      </label>
+      <label class="row">
+        <span>Status bar<small>Editor-style bar at the bottom</small></span>
+        <span class="switch"><input type="checkbox" id="statusBar"><span class="slider"></span></span>
+      </label>
+    </section>
+  </main>
+
+  <footer>
+    <a id="repo" target="_blank" rel="noopener">Source code</a>
+    <a id="donate" class="button" target="_blank" rel="noopener" hidden>&#9829; Support</a>
+  </footer>
+
+  <script src="../src/config.js"></script>
+  <script src="../src/core.js"></script>
+  <script src="../src/themes/dark-plus.js"></script>
+  <script src="../src/themes/one-dark.js"></script>
+  <script src="../src/themes/dracula.js"></script>
+  <script src="../src/themes/monokai.js"></script>
+  <script src="../src/themes/solarized-dark.js"></script>
+  <script src="../src/themes/github-light.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

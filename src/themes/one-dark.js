@@ -1,0 +1,27 @@
+/* One Dark */
+globalThis.SocialSkin.registerTheme({
+  id: "one-dark",
+  name: "One Dark",
+  type: "dark",
+  credit: "Palette from the One Dark theme (MIT)",
+  colors: {
+    bg: "#282c34",
+    sidebar: "#21252b",
+    elevated: "#2c313a",
+    hover: "#3a3f4b",
+    border: "#3e4451",
+    input: "#1d1f23",
+    text: "#abb2bf",
+    textMuted: "#7f848e",
+    accent: "#61afef",
+    accentText: "#282c34",
+    link: "#61afef",
+    danger: "#e06c75",
+    bubbleOut: "#61afef",
+    bubbleOutText: "#282c34",
+    bubbleIn: "#3a3f4b",
+    bubbleInText: "#abb2bf",
+    statusBar: "#21252b",
+    statusBarText: "#9da5b4",
+  },
+});

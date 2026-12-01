@@ -1,0 +1,58 @@
+# 🎨 SocialSkin
+
+Themes for social media: dark mode, code-editor palettes (Dracula, Monokai, One Dark, Dark+…) and more.
+Free, open-source Chrome extension.
+
+**Works with:** Instagram. Facebook and Messenger are next.
+
+## Features
+
+- 6 themes: Dark+, One Dark, Dracula, Monokai Classic, Solarized Dark, GitHub Light
+- Themes the feed, explore, reels, profiles, notifications, search, dialogs and DMs, including message bubbles and custom chat themes
+- On/off switch
+- Code font: monospace text everywhere
+- Status bar: an editor-style bar at the bottom of the page
+- Open tabs update live when you change a setting
+
+## Privacy
+
+SocialSkin only asks for the `storage` permission, to remember your settings, plus access to the sites it themes.
+No tracking, no analytics, no remote code. Nothing leaves your browser.
+
+## Install (developer mode)
+
+1. Download or clone this repository.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the repository folder.
+4. Open Instagram and pick a theme from the SocialSkin toolbar button.
+
+## How it works
+
+Instagram colors its interface with CSS custom properties. SocialSkin overrides them with `!important`
+in a single `<style id="socialskin-style">` element. Some variables are re-declared deeper in the page
+(for example custom DM chat themes) on class names that change with every Instagram release, so the
+content script also scans the page's stylesheets for those rules and applies the theme to them too.
+
+```
+manifest.json
+src/core.js              registries, defaults, color helpers, shared CSS
+src/config.js            donate and repository links
+src/content.js           injects the theme, runtime scope scan, live updates
+src/themes/*.js          one file per theme
+src/sites/meta-common.js variables shared by Meta sites
+src/sites/instagram.js   Instagram variables
+popup/                   toolbar popup
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to add a theme or a site.
+
+## Support
+
+SocialSkin is free and MIT licensed. If you like it, you can support development on Ko-fi or GitHub Sponsors.
+Supporters get their name in this README and a vote on the next themes and sites.
+
+## Disclaimer
+
+SocialSkin is an independent project. It is not affiliated with, endorsed by or sponsored by Meta Platforms, Inc.
+or Microsoft Corporation. Instagram, Facebook and Messenger are trademarks of Meta Platforms, Inc.
+All other trademarks belong to their owners. Theme palettes credit their original authors in each theme file.

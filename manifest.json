@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "SocialSkin – Dark Mode & Themes for Social Media",
+  "short_name": "SocialSkin",
+  "version": "0.1.0",
+  "description": "Dark mode and custom themes (Dracula, Monokai, One Dark and more) for social media. Works with Instagram.",
+  "permissions": ["storage"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "SocialSkin",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*", "https://instagram.com/*"],
+      "run_at": "document_start",
+      "js": [
+        "src/core.js",
+        "src/themes/dark-plus.js",
+        "src/themes/one-dark.js",
+        "src/themes/dracula.js",
+        "src/themes/monokai.js",
+        "src/themes/solarized-dark.js",
+        "src/themes/github-light.js",
+        "src/sites/meta-common.js",
+        "src/sites/instagram.js",
+        "src/content.js"
+      ]
+    }
+  ]
+}

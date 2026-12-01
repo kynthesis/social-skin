@@ -1,0 +1,27 @@
+/* Dark+ */
+globalThis.SocialSkin.registerTheme({
+  id: "dark-plus",
+  name: "Dark+",
+  type: "dark",
+  credit: "Inspired by the default dark theme of popular code editors",
+  colors: {
+    bg: "#1e1e1e",
+    sidebar: "#252526",
+    elevated: "#2d2d30",
+    hover: "#37373d",
+    border: "#3c3c3c",
+    input: "#3c3c3c",
+    text: "#d4d4d4",
+    textMuted: "#9d9d9d",
+    accent: "#0e639c",
+    accentText: "#ffffff",
+    link: "#3794ff",
+    danger: "#f48771",
+    bubbleOut: "#264f78",
+    bubbleOutText: "#ffffff",
+    bubbleIn: "#2d2d30",
+    bubbleInText: "#d4d4d4",
+    statusBar: "#007acc",
+    statusBarText: "#ffffff",
+  },
+});

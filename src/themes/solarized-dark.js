@@ -1,0 +1,27 @@
+/* Solarized Dark */
+globalThis.SocialSkin.registerTheme({
+  id: "solarized-dark",
+  name: "Solarized Dark",
+  type: "dark",
+  credit: "Palette from Solarized by Ethan Schoonover (MIT)",
+  colors: {
+    bg: "#002b36",
+    sidebar: "#00212b",
+    elevated: "#073642",
+    hover: "#0d4352",
+    border: "#2a4f5a",
+    input: "#00212b",
+    text: "#93a1a1",
+    textMuted: "#839496",
+    accent: "#268bd2",
+    accentText: "#fdf6e3",
+    link: "#2aa198",
+    danger: "#dc322f",
+    bubbleOut: "#268bd2",
+    bubbleOutText: "#fdf6e3",
+    bubbleIn: "#073642",
+    bubbleInText: "#93a1a1",
+    statusBar: "#00212b",
+    statusBarText: "#93a1a1",
+  },
+});

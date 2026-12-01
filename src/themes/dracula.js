@@ -1,0 +1,27 @@
+/* Dracula */
+globalThis.SocialSkin.registerTheme({
+  id: "dracula",
+  name: "Dracula",
+  type: "dark",
+  credit: "Palette from draculatheme.com (MIT)",
+  colors: {
+    bg: "#282a36",
+    sidebar: "#21222c",
+    elevated: "#343746",
+    hover: "#44475a",
+    border: "#44475a",
+    input: "#21222c",
+    text: "#f8f8f2",
+    textMuted: "#a0a8cc",
+    accent: "#bd93f9",
+    accentText: "#282a36",
+    link: "#8be9fd",
+    danger: "#ff5555",
+    bubbleOut: "#bd93f9",
+    bubbleOutText: "#282a36",
+    bubbleIn: "#44475a",
+    bubbleInText: "#f8f8f2",
+    statusBar: "#191a21",
+    statusBarText: "#f8f8f2",
+  },
+});

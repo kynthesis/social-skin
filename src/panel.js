@@ -30,20 +30,21 @@
 
   /* ---------------- hide distractions ---------------- */
 
-  function ensureHideStyle() {
-    if (!declutter || document.getElementById(HIDE_STYLE_ID)) return;
-    const el = document.createElement("style");
-    el.id = HIDE_STYLE_ID;
-    el.textContent =
-      declutter.items.map((i) => `html.ss-hide-${i.key} [data-ss-hide~="${i.key}"]`).join(",\n") +
-      " { display: none !important; }";
-    (document.head || document.documentElement).appendChild(el);
-  }
-
-  function applyHideClasses() {
+  // Hide rules live in our own <style>, listing only the switches that are on.
+  // (Not classes on <html>: the site's own scripts rewrite <html class>.)
+  function applyHide() {
     if (!declutter) return;
-    const root = document.documentElement;
-    for (const { key } of declutter.items) root.classList.toggle("ss-hide-" + key, !!settings.declutter[key]);
+    let style = document.getElementById(HIDE_STYLE_ID);
+    if (!style) {
+      style = document.createElement("style");
+      style.id = HIDE_STYLE_ID;
+    }
+    if (!style.isConnected) (document.head || document.documentElement).appendChild(style);
+    const on = declutter.items.filter((i) => settings.declutter[i.key]);
+    const css = on.length
+      ? on.map((i) => `[data-ss-hide~="${i.key}"]`).join(",\n") + " { display: none !important; }"
+      : "";
+    if (style.textContent !== css) style.textContent = css;
   }
 
   let scanQueued = false;
@@ -53,6 +54,7 @@
     setTimeout(() => {
       scanQueued = false;
       if (declutter) declutter.scan();
+      applyHide();
       // Some sites rebuild the page; put the button back if it was removed.
       if (host && !host.isConnected) document.documentElement.appendChild(host);
     }, 200);
@@ -333,7 +335,7 @@ footer { display: flex; justify-content: flex-end; padding: 8px 12px 10px; borde
 
   function save(patch) {
     settings = normalize(Object.assign({}, settings, patch));
-    applyHideClasses();
+    applyHide();
     render();
     for (const [k, v] of Object.entries(patch)) {
       const list = pending.get(k) || [];
@@ -345,8 +347,7 @@ footer { display: flex; justify-content: flex-end; padding: 8px 12px 10px; borde
 
   chrome.storage.sync.get(STORAGE_DEFAULTS, (stored) => {
     settings = normalize(stored);
-    ensureHideStyle();
-    applyHideClasses();
+    applyHide();
     const start = () => {
       render();
       if (declutter) declutter.scan();
@@ -370,7 +371,7 @@ footer { display: flex; justify-content: flex-end; padding: 8px 12px 10px; borde
     }
     if (!Object.keys(patch).length) return;
     settings = normalize(Object.assign({}, settings, patch));
-    applyHideClasses();
+    applyHide();
     render();
   });
 })();

@@ -4,8 +4,7 @@
  *
  * Instagram's class names change every release, so elements are found by
  * stable hooks (links, aria-labels, short labels) and tagged with
- * data-ss-hide="<key>". panel.js hides tagged elements while <html> carries
- * the matching ss-hide-<key> class.
+ * data-ss-hide="<key>". panel.js hides tagged elements whose switch is on.
  */
 (function () {
   "use strict";

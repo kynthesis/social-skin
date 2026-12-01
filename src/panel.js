@@ -41,9 +41,12 @@
     }
     if (!style.isConnected) (document.head || document.documentElement).appendChild(style);
     const on = declutter.items.filter((i) => settings.declutter[i.key]);
-    const css = on.length
-      ? on.map((i) => `[data-ss-hide~="${i.key}"]`).join(",\n") + " { display: none !important; }"
+    const hides = on.filter((i) => !i.css);
+    let css = hides.length
+      ? hides.map((i) => `[data-ss-hide~="${i.key}"]`).join(",\n") + " { display: none !important; }\n"
       : "";
+    // Items with their own CSS (restyles rather than hides) add it while on.
+    for (const i of on) if (i.css) css += i.css;
     if (style.textContent !== css) style.textContent = css;
   }
 
@@ -203,19 +206,27 @@ footer { display: flex; justify-content: flex-end; padding: 8px 12px 10px; borde
     if (declutter) {
       const all = el("button", { type: "button", class: "link all" });
       all.addEventListener("click", () => {
-        const allOn = declutter.items.every((i) => settings.declutter[i.key]);
-        const next = {};
-        for (const i of declutter.items) next[i.key] = !allOn;
+        const main = declutter.items.filter((i) => !i.group);
+        const allOn = main.every((i) => settings.declutter[i.key]);
+        const next = Object.assign({}, settings.declutter);
+        for (const i of main) next[i.key] = !allOn;
         save({ declutter: next });
       });
-      const rows = declutter.items.map((item) =>
+      const row = (item) =>
         switchRow(item.label, !!settings.declutter[item.key], (v) => {
           save({ declutter: Object.assign({}, settings.declutter, { [item.key]: v }) });
-        }, "hide:" + item.key)
-      );
+        }, "hide:" + item.key);
+      const main = declutter.items.filter((i) => !i.group);
       panel.appendChild(
-        el("section", {}, [el("div", { class: "h2row" }, [el("h2", { text: declutter.title }), all])].concat(rows))
+        el("section", {}, [el("div", { class: "h2row" }, [el("h2", { text: declutter.title }), all])].concat(main.map(row)))
       );
+      // Extra groups (e.g. "Direct messages") get their own section.
+      const groups = [...new Set(declutter.items.filter((i) => i.group).map((i) => i.group))];
+      for (const g of groups) {
+        panel.appendChild(
+          el("section", {}, [el("h2", { text: g })].concat(declutter.items.filter((i) => i.group === g).map(row)))
+        );
+      }
     }
 
     // Footer.
@@ -317,7 +328,7 @@ footer { display: flex; justify-content: flex-end; padding: 8px 12px 10px; borde
       btn.tabIndex = on ? 0 : -1;
     }
     if (declutter) {
-      const allOn = declutter.items.every((i) => settings.declutter[i.key]);
+      const allOn = declutter.items.filter((i) => !i.group).every((i) => settings.declutter[i.key]);
       shadow.querySelector(".all").textContent = allOn ? "Show all" : "Hide all";
     }
     if (settings.panelPos.right !== undefined) placeAt(settings.panelPos);

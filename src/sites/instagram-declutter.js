@@ -180,6 +180,119 @@
     }
   }
 
+  /* ---------- Direct thread: code editor look ---------- */
+
+  // Messages are [role=article][aria-roledescription=message] inside the
+  // IGDMessagesList pagelet. Rows get a line number; bubbles become plain
+  // lines prefixed with the sender; media turns into a click-to-view line.
+  function scanEditor() {
+    const list = document.querySelector('[data-pagelet="IGDMessagesList"]');
+    if (!list) return;
+    if (!list.hasAttribute("data-ss-editor")) list.setAttribute("data-ss-editor", "");
+    for (const row of list.querySelectorAll('[role="group"][tabindex="-1"]')) {
+      const art = row.querySelector('[role="article"][aria-roledescription="message"]');
+      if (!art) {
+        if (!row.hasAttribute("data-ss-meta") && row.textContent.trim()) row.setAttribute("data-ss-meta", "");
+        continue;
+      }
+      if (row.hasAttribute("data-ss-line") && art.hasAttribute("data-ss-kind")) continue;
+      row.setAttribute("data-ss-line", "");
+
+      // Sender: "React to message from <username>" (English UI); else the side it sits on.
+      const react = row.querySelector('svg[aria-label^="React to message from "]');
+      const rb = row.getBoundingClientRect();
+      const ab = art.getBoundingClientRect();
+      const mine = ab.left + ab.width / 2 > rb.left + rb.width / 2;
+      const sender = react ? react.getAttribute("aria-label").slice("React to message from ".length) : mine ? "you" : "them";
+      art.setAttribute("data-ss-sender", sender);
+      art.setAttribute("data-ss-side", mine ? "out" : "in");
+
+      // Left-align everything between the row and the message, and drop the
+      // avatar column and spacers next to it.
+      for (let el = art; el && el !== row; el = el.parentElement) {
+        if (el !== art) el.setAttribute("data-ss-align", "");
+        for (const sib of el.parentElement ? el.parentElement.children : []) {
+          if (sib === el || sib.querySelector('[role="article"]')) continue;
+          if (sib.querySelector('img, a[aria-label^="Open the profile"]') || !sib.textContent.trim()) {
+            sib.setAttribute("data-ss-gutterhide", "");
+          } else {
+            sib.setAttribute("data-ss-note", ""); // e.g. "Edited": move after the message
+          }
+        }
+      }
+
+      // Media: big image, video, audio or an empty (attachment-only) message.
+      const bigImg = [...art.querySelectorAll("img")].some((i) => i.getBoundingClientRect().width > 60 || i.naturalWidth > 60);
+      const kind = art.querySelector("video")
+        ? "video"
+        : art.querySelector("audio, [aria-label*='audio' i], [aria-label*='voice' i]")
+        ? "audio"
+        : bigImg
+        ? "image"
+        : !art.textContent.trim()
+        ? "attachment"
+        : "text";
+      art.setAttribute("data-ss-kind", kind);
+    }
+  }
+
+  // First click on a hidden media line reveals it instead of opening it.
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!SS.declutterState || !SS.declutterState().codeEditor) return;
+      const art = e.target.closest && e.target.closest('[data-ss-editor] [data-ss-kind]:not([data-ss-kind="text"]):not([data-ss-revealed])');
+      if (!art) return;
+      e.preventDefault();
+      e.stopPropagation();
+      art.setAttribute("data-ss-revealed", "");
+    },
+    true
+  );
+
+  const ED = "[data-ss-editor]";
+  const MEDIA = `${ED} [data-ss-kind]:not([data-ss-kind="text"]):not([data-ss-revealed])`;
+  const EDITOR_CSS = `
+${ED} { font-family: ${SS.CODE_FONT} !important; counter-reset: ssline; }
+${ED} * { font-family: inherit !important; }
+${ED} [data-ss-line] { counter-increment: ssline; display: flex !important; align-items: flex-start; }
+${ED} [data-ss-line]::before {
+  content: counter(ssline); flex: none; width: 44px; padding-right: 10px; margin-right: 12px;
+  text-align: right; font-size: 12px; line-height: 24px; opacity: .6;
+  color: rgb(var(--ig-secondary-text)); border-right: 1px solid rgb(var(--ig-separator));
+}
+${ED} [data-ss-line] > * { flex: 1; min-width: 0; }
+${ED} [data-ss-align] {
+  justify-content: flex-start !important; align-items: flex-start !important; flex-direction: row !important;
+  margin: 0 !important; max-width: none !important; width: auto !important;
+}
+${ED} [data-ss-gutterhide] { display: none !important; }
+${ED} [data-ss-note] { order: 2; margin: 0 0 0 10px !important; font-size: 11px; opacity: .6; align-self: center; }
+${ED} [data-ss-revealed] { align-items: flex-start !important; }
+${ED} [role="article"] { display: flex !important; align-items: baseline; font-size: 13px; line-height: 20px; }
+${ED} [role="article"] [role="presentation"] {
+  background: transparent !important; background-image: none !important; border: 0 !important;
+  border-radius: 0 !important; box-shadow: none !important; padding: 2px 0 !important;
+  color: rgb(var(--ig-primary-text)) !important;
+}
+${ED} [role="article"] [role="presentation"] * { color: inherit !important; }
+${ED} [role="article"][data-ss-sender]::before {
+  content: attr(data-ss-sender) ":"; flex: none; margin-right: 10px; font-weight: 600;
+  color: rgb(var(--ig-link));
+}
+${ED} [role="article"][data-ss-side="out"]::before { color: rgb(var(--ig-primary-button)); }
+${MEDIA} > * { display: none !important; }
+${MEDIA}::after {
+  content: "[" attr(data-ss-kind) "] click to view"; cursor: pointer; font-style: italic;
+  color: rgb(var(--ig-secondary-text));
+}
+${MEDIA}:hover::after { color: rgb(var(--ig-primary-text)); text-decoration: underline; }
+${ED} [data-ss-meta] { display: flex !important; align-items: center; padding-left: 66px; font-size: 12px; opacity: .75; }
+${ED} [data-ss-meta]::before { content: "//"; margin-right: 6px; color: rgb(var(--ig-secondary-text)); }
+${ED} [data-ss-meta] * { justify-content: flex-start !important; text-align: left !important; }
+div[role="textbox"][contenteditable="true"] { font-family: ${SS.CODE_FONT} !important; }
+`;
+
   SS.registerDeclutter({
     site: "instagram",
     title: "Hide on Instagram",
@@ -191,11 +304,13 @@
       { key: "counts", label: "Like and comment counts", default: false },
       { key: "messagesBubble", label: "Floating Messages bubble", default: false },
       { key: "metaLinks", label: "\u201cAlso from Meta\u201d menu", default: false },
-      { key: "dmCompact", label: "Avatars and previews in DMs", default: false },
+      { key: "dmCompact", label: "Hide avatars and previews in the chat list", default: false, group: "Direct messages" },
+      { key: "codeEditor", label: "Code editor look for chats", default: false, group: "Direct messages", css: EDITOR_CSS },
     ],
     scan() {
       scan();
       scanDirect();
+      if (SS.declutterState && SS.declutterState().codeEditor) scanEditor();
     },
   });
 })();

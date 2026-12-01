@@ -18,7 +18,10 @@ Free, open-source Chrome extension.
   and posts, the Stories bar, Reels, like and comment counts, the floating Messages bubble and the
   "Also from Meta" menu. Ads and suggestions are hidden by default.
 - Compact DM list on Instagram: a button next to "Messages" in the inbox hides avatars, message
-  previews and the notes tray, leaving names only. Also available in the floating panel. Ad and suggestion detection reads
+  previews and the notes tray, leaving names only. Also available in the floating panel.
+- Code editor look for Instagram chats (floating panel, "Direct messages"): monospace lines with a
+  line-number gutter, "sender:" tokens instead of bubbles, timestamps as // comments, and images,
+  videos, audio and other attachments hidden behind a "[image] click to view" line. Ad and suggestion detection reads
   Instagram's English labels.
 - Open tabs update live when you change a setting
 

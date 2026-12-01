@@ -41,7 +41,8 @@
       style.id = HIDE_STYLE_ID;
     }
     if (!style.isConnected) (document.head || document.documentElement).appendChild(style);
-    const on = declutter.items.filter((i) => !i.choices && settings.declutter[i.key]);
+    const state = effectiveDeclutter();
+    const on = declutter.items.filter((i) => !i.choices && state[i.key]);
     const hides = on.filter((i) => !i.css);
     let css = hides.length
       ? hides.map((i) => `[data-ss-hide~="${i.key}"]`).join(",\n") + " { display: none !important; }\n"
@@ -52,7 +53,14 @@
   }
 
   // Used by site rules that add their own on-page controls (e.g. the DM header button).
-  SS.declutterState = () => settings.declutter;
+  // With SocialSkin switched off, every site rule reads as off, so the page
+  // goes back to normal without a reload (the stored choices are kept).
+  const ALL_OFF = {};
+  function effectiveDeclutter() {
+    return settings.enabled ? settings.declutter : ALL_OFF;
+  }
+  SS.declutterState = effectiveDeclutter;
+  SS.isEnabled = () => !!settings.enabled;
   SS.setDeclutter = (key, value) => save({ declutter: Object.assign({}, settings.declutter, { [key]: value }) });
 
   let scanQueued = false;

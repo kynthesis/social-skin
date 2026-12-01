@@ -1093,6 +1093,16 @@ body:has(> #${BAR_ID}) [data-ss-editor] [data-ss-line]:not(:hover) [role="articl
       { key: "codeNames", label: "Names (anonymizer)", default: "show", group: "Direct messages", choices: NAME_MODES },
     ],
     scan() {
+      if (SS.isEnabled && !SS.isEnabled()) {
+        // Switched off: undo what lives outside our stylesheets.
+        const btn = document.getElementById(DM_BTN_ID);
+        if (btn) btn.remove();
+        const vars = document.getElementById(VARS_ID);
+        if (vars) vars.remove();
+        scanNames(null);
+        applyStealthChrome();
+        return;
+      }
       scan();
       scanDirect();
       if (SS.declutterState && SS.declutterState().codeEditor) scanEditor();

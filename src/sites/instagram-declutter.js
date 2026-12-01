@@ -99,66 +99,46 @@
     }
   }
 
-  /* ---------- Direct (DM) inbox: collapse avatars and previews ---------- */
+  /* ---------- Direct (DM) inbox: hide the chat list ---------- */
 
   const DM_BTN_ID = "socialskin-dm-collapse";
+  const DM_COL = "data-ss-dmcol";
 
-  // The conversation list sits in the left column of /direct/ pages. Each row
-  // is a [role=button] holding: avatar box, text column (name line + preview
-  // line), and a status icon.
-  function scanDirect() {
-    if (!location.pathname.startsWith("/direct/")) return;
-    for (const img of document.querySelectorAll('[role="button"] img')) {
-      const row = img.closest('[role="button"]');
-      const rb = row.getBoundingClientRect();
-      if (rb.left > 560 || rb.height > 100) continue;
-      if (rb.height < 56 && !row.querySelector('[data-ss-hide~="dmCompact"]')) continue;
-      // Avatar box: the largest wrapper around the image that holds no text.
-      let box = img;
-      while (box.parentElement && box.parentElement !== row && !box.parentElement.textContent.trim()) box = box.parentElement;
-      if (!box.parentElement || box.parentElement === row) continue;
-      const textCol = box.nextElementSibling;
-      if (!textCol || !textCol.textContent.trim()) continue;
-      tag(box, "dmCompact");
-      // Preview: the second of two stacked lines in the text column.
-      for (const el of textCol.querySelectorAll("div")) {
-        if (el.childElementCount !== 2) continue;
-        const [a, b] = el.children;
-        if (b.getBoundingClientRect().top >= a.getBoundingClientRect().bottom - 1) {
-          tag(b, "dmCompact");
-          break;
-        }
-      }
+  // The chat list is the left column of /direct/ pages: the narrow ancestor
+  // of the "Messages" heading that sits next to the open thread. When the
+  // list is hidden, the column shrinks to a strip that holds only our button.
+  function findDmColumn() {
+    const known = document.querySelector(`[${DM_COL}]`);
+    if (known && known.isConnected) return known;
+    const h1 = [...document.querySelectorAll("h1")].find((h) => h.getBoundingClientRect().left < 560 && h.offsetParent);
+    if (!h1) return null;
+    let col = h1;
+    while (col.parentElement && col.parentElement !== document.body && col.parentElement.getBoundingClientRect().width <= 560) {
+      col = col.parentElement;
     }
-    // Notes tray above the list: a <ul> of avatars in the left column.
-    for (const ul of document.querySelectorAll("ul")) {
-      const ub = ul.getBoundingClientRect();
-      if (ub.left > 560 || !ul.querySelector("img") || ul.closest('[role="button"]')) continue;
-      if (!ul.querySelector("li")) continue;
-      let tray = ul;
-      while (
-        tray.parentElement &&
-        tray.parentElement.getBoundingClientRect().height < 200 &&
-        !tray.parentElement.querySelector("h1, input")
-      ) {
-        tray = tray.parentElement;
-      }
-      tag(tray, "dmCompact");
-    }
-    placeDmButton();
+    if (col === h1 || col.getBoundingClientRect().height < 300) return null;
+    col.setAttribute(DM_COL, "");
+    return col;
   }
 
-  function placeDmButton() {
-    const h1 = [...document.querySelectorAll("h1")].find((h) => h.getBoundingClientRect().left < 560 && h.offsetParent);
+  function scanDirect() {
+    if (!location.pathname.startsWith("/direct/")) return;
+    const col = findDmColumn();
+    if (col) placeDmButton(col);
+  }
+
+  const ICON_SHOW =
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 10l2 2-2 2"/></svg>';
+  const ICON_HIDE =
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg>';
+
+  function placeDmButton(col) {
+    const collapsed = !!SS.declutterState().dmCompact;
     let btn = document.getElementById(DM_BTN_ID);
-    if (!h1) return;
     if (!btn) {
       btn = document.createElement("button");
       btn.id = DM_BTN_ID;
       btn.type = "button";
-      btn.style.cssText =
-        "all:unset;display:inline-grid;place-items:center;width:28px;height:28px;margin:0 auto 0 6px;" +
-        "border-radius:50%;cursor:pointer;color:inherit;vertical-align:middle;";
       btn.addEventListener("mouseenter", () => (btn.style.background = "rgba(127,127,127,.18)"));
       btn.addEventListener("mouseleave", () => (btn.style.background = "transparent"));
       btn.addEventListener("click", (e) => {
@@ -167,18 +147,30 @@
         SS.setDeclutter("dmCompact", !SS.declutterState().dmCompact);
       });
     }
-    if (btn.previousElementSibling !== h1) h1.insertAdjacentElement("afterend", btn);
-    const collapsed = !!SS.declutterState().dmCompact;
-    const label = collapsed ? "Show avatars and message previews" : "Hide avatars and message previews";
+    // Open: next to the "Messages" heading. Hidden: alone in the strip.
+    const h1 = collapsed ? null : col.querySelector("h1");
+    if (h1) {
+      if (btn.previousElementSibling !== h1) h1.insertAdjacentElement("afterend", btn);
+    } else if (collapsed && btn.parentElement !== col) {
+      col.prepend(btn);
+    }
+    btn.style.cssText =
+      "all:unset;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;cursor:pointer;" +
+      "color:inherit;vertical-align:middle;" +
+      (collapsed ? "margin:24px auto 0;align-self:center;" : "margin:0 auto 0 6px;");
+    const label = collapsed ? "Show the chat list" : "Hide the chat list";
     if (btn.getAttribute("aria-label") !== label) {
       btn.setAttribute("aria-label", label);
       btn.title = label;
       btn.setAttribute("aria-pressed", String(collapsed));
-      btn.innerHTML = collapsed
-        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="6" r="2"/><path d="M10 6h10M10 9h6"/><circle cx="5" cy="16" r="2"/><path d="M10 16h10M10 19h6"/></svg>'
-        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+      btn.innerHTML = collapsed ? ICON_SHOW : ICON_HIDE;
     }
   }
+
+  const DM_LIST_CSS = `
+[${DM_COL}] { width: 56px !important; min-width: 56px !important; max-width: 56px !important; flex: none !important; display: flex !important; flex-direction: column !important; }
+[${DM_COL}] > :not(#${DM_BTN_ID}) { display: none !important; }
+`;
 
   /* ---------- Direct thread: code editor look ---------- */
 
@@ -188,12 +180,32 @@
   function scanEditor() {
     const list = document.querySelector('[data-pagelet="IGDMessagesList"]');
     if (!list) return;
+    // Thread header becomes an editor tab: drop the avatar, keep the name.
+    const header = document.querySelector('[data-pagelet^="IGDInboxHeader"]');
+    const tab = header && header.querySelector('a[href^="/"]');
+    if (tab && !tab.hasAttribute("data-ss-tab")) {
+      tab.setAttribute("data-ss-tab", "");
+      const img = tab.querySelector("img");
+      if (img) {
+        let box = img;
+        while (box.parentElement && box.parentElement !== tab && !box.parentElement.textContent.trim()) box = box.parentElement;
+        if (box.parentElement !== tab || tab.textContent.trim()) box.setAttribute("data-ss-edhide", "");
+      }
+    }
+    // Composer: a prompt in front of the text box.
+    const box = document.querySelector('[data-pagelet^="IGDComposer"] [role="textbox"]');
+    if (box && box.parentElement && !box.parentElement.hasAttribute("data-ss-prompt")) box.parentElement.setAttribute("data-ss-prompt", "");
     if (!list.hasAttribute("data-ss-editor")) list.setAttribute("data-ss-editor", "");
     for (const row of list.querySelectorAll('[role="group"][tabindex="-1"]')) {
       const art = row.querySelector('[role="article"][aria-roledescription="message"]');
       if (!art) {
         if (!row.hasAttribute("data-ss-meta") && row.textContent.trim()) row.setAttribute("data-ss-meta", "");
         continue;
+      }
+      // Time separators ("5:21 PM") sit right before the row they head.
+      const prev = row.previousElementSibling;
+      if (prev && !prev.hasAttribute("data-ss-meta") && !prev.querySelector('[role="article"]') && prev.textContent.trim()) {
+        prev.setAttribute("data-ss-meta", "");
       }
       if (row.hasAttribute("data-ss-line") && art.hasAttribute("data-ss-kind")) continue;
       row.setAttribute("data-ss-line", "");
@@ -213,7 +225,9 @@
         if (el !== art) el.setAttribute("data-ss-align", "");
         for (const sib of el.parentElement ? el.parentElement.children : []) {
           if (sib === el || sib.querySelector('[role="article"]')) continue;
-          if (sib.querySelector('img, a[aria-label^="Open the profile"]') || !sib.textContent.trim()) {
+          if (sib.querySelector('[role="button"] svg')) {
+            sib.setAttribute("data-ss-actions", ""); // react / reply / more: shown on hover
+          } else if (sib.querySelector('img, a[aria-label^="Open the profile"]') || !sib.textContent.trim()) {
             sib.setAttribute("data-ss-gutterhide", "");
           } else {
             sib.setAttribute("data-ss-note", ""); // e.g. "Edited": move after the message
@@ -252,44 +266,95 @@
 
   const ED = "[data-ss-editor]";
   const MEDIA = `${ED} [data-ss-kind]:not([data-ss-kind="text"]):not([data-ss-revealed])`;
+  const TEXT = `${ED} [role="article"][data-ss-kind="text"]`;
+  const HEADER = '[data-pagelet^="IGDInboxHeader"]';
+  const COMPOSER = '[data-pagelet^="IGDComposer"]';
+  // Each message reads as one line of an object literal:
+  //   12  khoa.levi: "see you at 8",
+  //   13  you: /* image: click to view */
+  // Colors come from the theme's syntax palette (--ss-* in core.js).
   const EDITOR_CSS = `
-${ED} { font-family: ${SS.CODE_FONT} !important; counter-reset: ssline; }
-${ED} * { font-family: inherit !important; }
-${ED} [data-ss-line] { counter-increment: ssline; display: flex !important; align-items: flex-start; }
+${ED}, ${HEADER}, ${COMPOSER} { font-family: ${SS.CODE_FONT} !important; }
+${ED} *, ${HEADER} *, ${COMPOSER} * { font-family: inherit !important; }
+${ED} { counter-reset: ssline; }
+
+${ED} [data-ss-line] { counter-increment: ssline; display: flex !important; align-items: flex-start; margin: 0 !important; padding: 0 !important; }
+${ED} [data-ss-line]:hover { background: var(--ss-line-highlight, rgba(127,127,127,.12)); }
 ${ED} [data-ss-line]::before {
-  content: counter(ssline); flex: none; width: 44px; padding-right: 10px; margin-right: 12px;
-  text-align: right; font-size: 12px; line-height: 24px; opacity: .6;
-  color: rgb(var(--ig-secondary-text)); border-right: 1px solid rgb(var(--ig-separator));
+  content: counter(ssline); flex: none; width: 48px; padding-right: 22px;
+  text-align: right; font-size: 12px; line-height: 22px;
+  color: var(--ss-comment, rgb(var(--ig-secondary-text))); opacity: .75;
 }
+${ED} [data-ss-line]:hover::before { color: rgb(var(--ig-primary-text)); opacity: 1; }
 ${ED} [data-ss-line] > * { flex: 1; min-width: 0; }
 ${ED} [data-ss-align] {
   justify-content: flex-start !important; align-items: flex-start !important; flex-direction: row !important;
-  margin: 0 !important; max-width: none !important; width: auto !important;
+  margin: 0 !important; padding: 0 !important; max-width: none !important; width: auto !important;
 }
 ${ED} [data-ss-gutterhide] { display: none !important; }
-${ED} [data-ss-note] { order: 2; margin: 0 0 0 10px !important; font-size: 11px; opacity: .6; align-self: center; }
+${ED} [data-ss-note] { order: 2; margin: 0 0 0 12px !important; align-self: center; font-size: 12px; font-style: italic; }
+${ED} [data-ss-note], ${ED} [data-ss-note] * { color: var(--ss-comment) !important; background: transparent !important; border-color: transparent !important; }
+${ED} [data-ss-note]::before { content: "// "; }
 ${ED} [data-ss-revealed] { align-items: flex-start !important; }
-${ED} [role="article"] { display: flex !important; align-items: baseline; font-size: 13px; line-height: 20px; }
+${ED} [data-ss-actions] { order: 3; margin-left: 12px !important; visibility: hidden; align-self: center; }
+${ED} [data-ss-line]:hover [data-ss-actions] { visibility: visible; }
+
+${ED} [role="article"] { display: flex !important; align-items: baseline; flex-wrap: wrap; font-size: 13.5px; line-height: 22px; }
 ${ED} [role="article"] [role="presentation"] {
   background: transparent !important; background-image: none !important; border: 0 !important;
-  border-radius: 0 !important; box-shadow: none !important; padding: 2px 0 !important;
-  color: rgb(var(--ig-primary-text)) !important;
+  border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important;
+  min-height: 0 !important; max-width: none !important; outline: 0 !important;
 }
-${ED} [role="article"] [role="presentation"] * { color: inherit !important; }
+${ED} [role="article"] [role="presentation"] * { color: inherit !important; font-size: inherit !important; line-height: inherit !important; }
 ${ED} [role="article"][data-ss-sender]::before {
-  content: attr(data-ss-sender) ":"; flex: none; margin-right: 10px; font-weight: 600;
-  color: rgb(var(--ig-link));
+  content: attr(data-ss-sender); flex: none; color: var(--ss-property, rgb(var(--ig-link)));
 }
-${ED} [role="article"][data-ss-side="out"]::before { color: rgb(var(--ig-primary-button)); }
-${MEDIA} > * { display: none !important; }
+${ED} [role="article"][data-ss-side="out"]::before { color: var(--ss-keyword, rgb(var(--ig-primary-button))); }
+${ED} [role="article"][data-ss-sender] > * { display: flex; align-items: baseline; }
+${ED} [role="article"][data-ss-sender] > *::before { content: ":"; margin-right: 1ch; color: var(--ss-punct, inherit); }
+${TEXT} [role="presentation"], ${TEXT} [role="presentation"] div, ${TEXT} [role="presentation"] span { display: inline !important; padding: 0 !important; }
+${TEXT} [role="presentation"] *::before, ${TEXT} [role="presentation"] *::after { display: none !important; }
+${ED} [role="article"] * { background-color: transparent !important; box-shadow: none !important; }
+${TEXT} [role="presentation"] { color: var(--ss-string, rgb(var(--ig-primary-text))) !important; white-space: pre-wrap; }
+${TEXT} [role="presentation"]::before, ${TEXT} [role="presentation"]::after { content: '"'; }
+${TEXT}::after { content: ","; color: var(--ss-punct, inherit); }
+${ED} a { color: var(--ss-func, rgb(var(--ig-link))) !important; text-decoration: underline !important; }
+
+${MEDIA} > * > * { display: none !important; }
 ${MEDIA}::after {
-  content: "[" attr(data-ss-kind) "] click to view"; cursor: pointer; font-style: italic;
-  color: rgb(var(--ig-secondary-text));
+  content: "/* " attr(data-ss-kind) ": click to view */"; cursor: pointer; font-style: italic;
+  color: var(--ss-comment, rgb(var(--ig-secondary-text)));
 }
 ${MEDIA}:hover::after { color: rgb(var(--ig-primary-text)); text-decoration: underline; }
-${ED} [data-ss-meta] { display: flex !important; align-items: center; padding-left: 66px; font-size: 12px; opacity: .75; }
-${ED} [data-ss-meta]::before { content: "//"; margin-right: 6px; color: rgb(var(--ig-secondary-text)); }
-${ED} [data-ss-meta] * { justify-content: flex-start !important; text-align: left !important; }
+
+${ED} [data-ss-meta] {
+  display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important;
+  padding: 6px 0 6px 70px !important; font-size: 12.5px; font-style: italic;
+}
+${ED} [data-ss-meta], ${ED} [data-ss-meta] * { color: var(--ss-comment, rgb(var(--ig-secondary-text))) !important; }
+${ED} [data-ss-meta]::before { content: "// "; white-space: pre; }
+${ED} [data-ss-meta] * {
+  justify-content: flex-start !important; align-items: flex-start !important; text-align: left !important;
+  margin: 0 !important; padding: 0 !important; width: auto !important; font-size: inherit !important;
+}
+
+${HEADER} { background: rgb(var(--ig-secondary-background)) !important; border-bottom: 1px solid rgb(var(--ig-separator)) !important; }
+${HEADER} > div, ${HEADER} > div > div { background: transparent !important; }
+[data-ss-edhide] { display: none !important; }
+[data-ss-tab] {
+  display: flex !important; align-items: center; gap: 8px; padding: 6px 16px !important; margin: -16px 0 -17px -16px !important;
+  min-height: 76px; box-sizing: border-box; background: rgb(var(--ig-primary-background)) !important;
+  border-top: 2px solid var(--ss-keyword, rgb(var(--ig-primary-button))) !important; border-right: 1px solid rgb(var(--ig-separator)) !important;
+  border-radius: 0 !important; text-decoration: none !important;
+}
+[data-ss-tab]::before { content: "{ }"; font-weight: 700; font-size: 13px; color: var(--ss-func, rgb(var(--ig-link))); }
+[data-ss-tab] h2, [data-ss-tab] h2 * { font-size: 13.5px !important; font-weight: 500 !important; }
+
+${COMPOSER} { border-top: 1px solid rgb(var(--ig-separator)) !important; }
+${COMPOSER} div { border-radius: 3px !important; }
+[data-ss-prompt]::before {
+  content: "\\276F"; flex: none; margin-right: 10px; font-weight: 700; color: var(--ss-func, rgb(var(--ig-link)));
+}
 div[role="textbox"][contenteditable="true"] { font-family: ${SS.CODE_FONT} !important; }
 `;
 
@@ -304,7 +369,7 @@ div[role="textbox"][contenteditable="true"] { font-family: ${SS.CODE_FONT} !impo
       { key: "counts", label: "Like and comment counts", default: false },
       { key: "messagesBubble", label: "Floating Messages bubble", default: false },
       { key: "metaLinks", label: "\u201cAlso from Meta\u201d menu", default: false },
-      { key: "dmCompact", label: "Hide avatars and previews in the chat list", default: false, group: "Direct messages" },
+      { key: "dmCompact", label: "Hide the chat list", default: false, group: "Direct messages", css: DM_LIST_CSS },
       { key: "codeEditor", label: "Code editor look for chats", default: false, group: "Direct messages", css: EDITOR_CSS },
     ],
     scan() {

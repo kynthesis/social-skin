@@ -119,10 +119,31 @@
   SS.CODE_FONT =
     '"JetBrains Mono", "Fira Code", "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
+  // Syntax colors for code-styled views. Themes may leave them out.
+  SS.syntax = function (theme) {
+    const c = theme.colors;
+    return Object.assign(
+      {
+        keyword: c.accent,
+        property: c.link,
+        string: c.text,
+        func: c.link,
+        comment: c.textMuted,
+        punct: c.text,
+        lineHighlight: c.hover,
+      },
+      theme.syntax || {}
+    );
+  };
+
   SS.sharedCss = function (theme, settings) {
     const c = theme.colors;
+    const syn = SS.syntax(theme);
     let css = `
 html {
+  --ss-keyword: ${syn.keyword}; --ss-property: ${syn.property}; --ss-string: ${syn.string};
+  --ss-func: ${syn.func}; --ss-comment: ${syn.comment}; --ss-punct: ${syn.punct};
+  --ss-line-highlight: ${syn.lineHighlight};
   color-scheme: ${theme.type === "light" ? "light" : "dark"} !important;
   scrollbar-color: ${c.border} ${c.bg};
 }

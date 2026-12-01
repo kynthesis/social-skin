@@ -24,4 +24,14 @@ globalThis.SocialSkin.registerTheme({
     statusBar: "#00212b",
     statusBarText: "#93a1a1",
   },
+  // Code colors, used by the code editor look for chats.
+  syntax: {
+    keyword: "#859900",
+    property: "#268bd2",
+    string: "#2aa198",
+    func: "#b58900",
+    comment: "#586e75",
+    punct: "#93a1a1",
+    lineHighlight: "#073642",
+  },
 });

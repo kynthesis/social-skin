@@ -17,6 +17,7 @@
     theme: "dracula",
     codeFont: false,
     statusBar: false,
+    floatingButton: true, // on-page SocialSkin button (src/panel.js)
   };
 
   // Every theme must define these color keys.
@@ -47,6 +48,12 @@
 
   SS.registerSite = function (site) {
     SS.sites.push(site);
+  };
+
+  // "Hide distractions" rules per site, shown in the floating panel.
+  SS.declutters = SS.declutters || [];
+  SS.registerDeclutter = function (def) {
+    SS.declutters.push(def);
   };
 
   SS.getTheme = function (id) {

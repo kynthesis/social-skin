@@ -12,10 +12,12 @@ Free, open-source Chrome extension.
 - On/off switch
 - Code font: monospace text everywhere
 - Status bar: an editor-style bar at the bottom of the page
-- Declutter button (Instagram): a floating, draggable button with switches to hide ads and sponsored posts,
-  suggested accounts and posts, the Stories bar, Reels, like and comment counts, the floating Messages bubble
-  and the "Also from Meta" menu. Ads and suggestions are hidden by default. Hide the button from its panel and
-  bring it back from the toolbar popup. Ad and suggestion detection reads Instagram's English labels.
+- Floating SocialSkin button: a draggable button on the page that opens all settings (on/off, theme,
+  code font, status bar) without going to the toolbar
+- Hide distractions on Instagram, from the floating button: ads and sponsored posts, suggested accounts
+  and posts, the Stories bar, Reels, like and comment counts, the floating Messages bubble and the
+  "Also from Meta" menu. Ads and suggestions are hidden by default. Ad and suggestion detection reads
+  Instagram's English labels.
 - Open tabs update live when you change a setting
 
 ## Privacy
@@ -45,7 +47,8 @@ src/content.js           injects the theme, runtime scope scan, live updates
 src/themes/*.js          one file per theme
 src/sites/meta-common.js variables shared by Meta sites
 src/sites/instagram.js   Instagram variables
-src/sites/instagram-declutter.js  floating button that hides distractions
+src/sites/instagram-declutter.js  Instagram "hide distractions" rules
+src/panel.js             floating SocialSkin button and on-page settings panel
 popup/                   toolbar popup
 ```
 

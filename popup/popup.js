@@ -3,7 +3,7 @@
   "use strict";
   const SS = globalThis.SocialSkin;
   const $ = (id) => document.getElementById(id);
-  let settings = Object.assign({ declutterButton: true }, SS.DEFAULTS);
+  let settings = Object.assign({}, SS.DEFAULTS);
 
   function paint() {
     const c = SS.getTheme(settings.theme).colors;
@@ -26,7 +26,7 @@
     $("enabled").checked = settings.enabled;
     $("codeFont").checked = settings.codeFont;
     $("statusBar").checked = settings.statusBar;
-    $("declutterButton").checked = settings.declutterButton !== false;
+    $("floatingButton").checked = settings.floatingButton;
   }
 
   function save(patch) {
@@ -83,11 +83,11 @@
 
   buildGrid();
   links();
-  for (const key of ["enabled", "codeFont", "statusBar", "declutterButton"]) {
+  for (const key of ["enabled", "codeFont", "statusBar", "floatingButton"]) {
     $(key).addEventListener("change", (e) => save({ [key]: e.target.checked }));
   }
-  chrome.storage.sync.get(Object.assign({ declutterButton: true }, SS.DEFAULTS), (stored) => {
-    settings = Object.assign({ declutterButton: true }, SS.DEFAULTS, stored);
+  chrome.storage.sync.get(Object.assign({}, SS.DEFAULTS), (stored) => {
+    settings = Object.assign({}, SS.DEFAULTS, stored);
     paint();
   });
   paint();
